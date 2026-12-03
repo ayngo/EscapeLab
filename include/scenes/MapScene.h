@@ -41,6 +41,28 @@ public:
     void attachDialogueWidget(DialogueWidget *widget);
     void setDialogueActive(bool active);
 
+    /**
+     * @brief 传送门切到本场景后调用（成员 C）：标记本页为当前显示页，
+     * 清掉跨场景残留的按键与对话/面板激活态，并把焦点收回本视图。
+     * 配合 onLeft()，让未显示的旧页 loop() 不再自行触发传送门，
+     * 避免两页之间反复横跳。
+     */
+    void onEntered();
+
+    /**
+     * @brief 传送门离开本场景时调用（成员 C）：标记本页为非显示页，
+     * 旧页 loop() 据此跳过传送门/拾取/交互判定，防止旧页玩家仍压门
+     * 而被重复传送。
+     */
+    void onLeft();
+
+    /**
+     * @brief 重新开始时清理本场景内部的一次性状态（成员 C）。
+     * 隐藏结局面板、复位结局标志，收起密码/对话遮罩，
+     * 移除喂猪后落地的隐藏记录，并把玩家放回本场景起点。
+     */
+    void resetForRestart();
+
 signals:
     void portalRequested(
         const QString &targetScene,
@@ -48,6 +70,9 @@ signals:
         );
 
     void npcInteractRequested(const QString &npcId);
+
+    /** 转发结局面板的「重新开始」请求（成员 C）。 */
+    void restartRequested();
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -101,10 +126,24 @@ private:
     QList<Npc *> m_npcs;
     QList<PickupItem *> m_items;
 
+    // 常驻道具的出生模板（成员 C）：buildWorld 首次生成时记录，
+    // 供 resetForRestart() 在重开后把被捡走的常驻道具重新放回原位。
+    struct SpawnItem {
+        QString itemId;
+        int col;
+        int row;
+    };
+    QList<SpawnItem> m_spawnItems;
+
     QHash<QChar, QPoint> m_spawns;
 
     QTimer *m_timer;
     QSet<int> m_pressedKeys;
+
+    // 本场景是否为当前 QStackedWidget 显示页（成员 C）。
+    // 所有场景的 loop() 并行运行，旧页必须据此跳过传送门等判定，
+    // 否则旧页玩家仍站在门上会被重复触发，造成两页来回闪。
+    bool m_activePage = false;
 
     qreal m_lastFrameMs;
     int m_portalCooldown = 0;

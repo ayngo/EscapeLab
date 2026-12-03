@@ -34,9 +34,9 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "start", "奶蛙",
         "哟！这不是还没下班的大学生吗？怎么还在实验楼里晃悠？",
         {
-            {"大佬，求带！", 10, "frog_a"},
+            {"大佬，求带！", 25, "frog_a"},
             {"你看起来不太聪明。", -10, "frog_b"},
-            {"先告诉我这里发生了什么。", 5, "frog_c"}
+            {"先告诉我这里发生了什么。", 15, "frog_c"}
         });
 
     frog["frog_a"] = makeNode(
@@ -58,8 +58,8 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "frog_key", "奶蛙",
         "你找到门禁卡了吗？讲台附近可是个好地方。",
         {
-            {"谢谢你提供的线索！", 10, "frog_end"},
-            {"你是不是还隐瞒了什么？", 5, "frog_secret"},
+            {"谢谢你提供的线索！", 25, "frog_end"},
+            {"你是不是还隐瞒了什么？", 15, "frog_secret"},
             {"别卖关子了！", -5, "frog_end"}
         });
 
@@ -95,9 +95,9 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "start", "豆包",
         "你好！我是实验楼智能助手豆包，很高兴为你服务。请问有什么可以帮助你的？",
         {
-            {"你真是太靠谱了！", 10, "doubao_a"},
+            {"你真是太靠谱了！", 25, "doubao_a"},
             {"你这回答和没回答一样。", -10, "doubao_b"},
-            {"帮我检查一下系统。", 5, "doubao_c"}
+            {"帮我检查一下系统。", 15, "doubao_c"}
         });
 
     doubao["doubao_a"] = makeNode(
@@ -119,9 +119,9 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "doubao_password", "豆包",
         "如果你找到了密码纸条，可以告诉我。我会帮你分析系统错误。",
         {
-            {"我们一起分析程序！", 10, "doubao_a2"},
+            {"我们一起分析程序！", 25, "doubao_a2"},
             {"我自己也能修。", -5, "doubao_a2"},
-            {"先告诉我错误在哪里。", 5, "doubao_a2"}
+            {"先告诉我错误在哪里。", 15, "doubao_a2"}
         });
 
     doubao["doubao_a2"] = makeNode(
@@ -156,9 +156,9 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "start", "猪",
         "哼哼……出去干什么？食堂都关门了。",
         {
-            {"你说得有道理，先休息一下。", 10, "pig_a"},
+            {"你说得有道理，先休息一下。", 25, "pig_a"},
             {"我现在没空陪你聊天。", -10, "pig_b"},
-            {"你是不是知道什么线索？", 5, "pig_c"}
+            {"你是不是知道什么线索？", 15, "pig_c"}
         });
 
     pig["pig_a"] = makeNode(
@@ -180,8 +180,8 @@ QHash<QString, DialogueScript> DialogueData::createScripts()
         "pig_food", "猪",
         "你找到食物了吗？如果有饼干的话就更好了！",
         {
-            {"都给你吃吧！", 15, "pig_end"},
-            {"只给你一半。", 10, "pig_end"},
+            {"都给你吃吧！", 25, "pig_end"},
+            {"只给你一半。", 15, "pig_end"},
             {"吃完赶紧告诉我线索。", 5, "pig_end"}
         });
 

@@ -43,6 +43,16 @@ bool DialogueManager::isActive() const
     return m_active;
 }
 
+void DialogueManager::end()
+{
+    if (!m_active)
+        return;
+
+    m_active = false;
+    m_currentNodeId.clear();
+    emit dialogueFinished();
+}
+
 void DialogueManager::enterNode(const QString &nodeId)
 {
     if (!m_active)

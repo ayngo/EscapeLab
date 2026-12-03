@@ -25,6 +25,9 @@ public:
 private slots:
     void startGame();
 
+    /** 收到结局面板的「重新开始」请求：清理对话并重置全局与各场景状态。 */
+    void onRestartRequested();
+
     void onPortalRequested(
         const QString &targetScene,
         QChar spawnChar

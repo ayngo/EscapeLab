@@ -84,6 +84,14 @@ MapScene::MapScene(const MapConfig &config, QWidget *parent)
     m_endingPanel = new EndingPanel(viewport());
     m_endingPanel->setParent(viewport());
     m_endingPanel->hide();
+
+    // 转发「重新开始」请求给 GameManager，由它统一重置并回到起点
+    connect(
+        m_endingPanel,
+        &EndingPanel::restartRequested,
+        this,
+        &MapScene::restartRequested
+        );
 }
 
 QString MapScene::sceneId() const
@@ -146,6 +154,7 @@ void MapScene::buildWorld()
                     );
                 m_items.append(item);
                 m_scene->addItem(item);
+                m_spawnItems.append({QStringLiteral("key_classroom"), col, row});
             }
             else if (ch == 'o') {
                 // 密码纸条（成员 C，第二阶段）
@@ -154,6 +163,7 @@ void MapScene::buildWorld()
                     );
                 m_items.append(item);
                 m_scene->addItem(item);
+                m_spawnItems.append({QStringLiteral("lab_password_note"), col, row});
             }
             else if (ch == 'c') {
                 // 饼干（成员 C，第二阶段）：喂给猪换线索
@@ -162,6 +172,7 @@ void MapScene::buildWorld()
                     );
                 m_items.append(item);
                 m_scene->addItem(item);
+                m_spawnItems.append({QStringLiteral("cookie"), col, row});
             }
             else if (ch == 'm') {
                 // 系统修复终端（成员 C）：走近按 E 弹出密码框
@@ -240,6 +251,88 @@ void MapScene::placePlayer(QChar spawnChar)
     setFocus();
 }
 
+// 传送门切到本场景后调用（成员 C）：标记为当前显示页并清理跨场景残留
+void MapScene::onEntered()
+{
+    m_activePage = true;
+
+    // 清掉切页前残留的按住按键，避免旧按键继续驱动本场景玩家
+    m_pressedKeys.clear();
+
+    if (m_player)
+        m_player->setMovement(0, 0);
+
+    // 切到本页后把焦点收回本视图，保证方向键能落到这里
+    setFocus();
+}
+
+// 传送门离开本场景时调用（成员 C）：标记为非显示页
+void MapScene::onLeft()
+{
+    m_activePage = false;
+
+    // 旧页不再接收输入，清掉残留按键并停住玩家
+    m_pressedKeys.clear();
+
+    if (m_player)
+        m_player->setMovement(0, 0);
+}
+
+// 重新开始：清理本场景内的一次性状态（成员 C）
+void MapScene::resetForRestart()
+{
+    // 收起密码面板、对话遮罩
+    if (m_passwordPanel)
+        m_passwordPanel->hide();
+    m_passwordOpen = false;
+
+    if (m_dialogueWidget)
+        m_dialogueWidget->hide();
+    m_dialogueActive = false;
+
+    // 隐藏结局面板并复位结局触发标志，避免重开后踩出口直接再弹
+    if (m_endingPanel)
+        m_endingPanel->hide();
+    m_endingShown = false;
+
+    // 移除喂猪后落地的隐藏记录（GameState 已由管理器统一清空）。
+    // 只有它仍挂在 m_items（即尚未被玩家拾取）时才释放；已拾取的情况
+    // 拾取循环里已把 m_recordItem 置空，这里不会进入。
+    if (m_recordItem && m_items.contains(m_recordItem)) {
+        m_items.removeAll(m_recordItem);
+        m_scene->removeItem(m_recordItem);
+        delete m_recordItem;
+    }
+    m_recordItem = nullptr;
+
+    // 把被捡走的常驻道具（钥匙/纸条/饼干）按出生模板放回原位。
+    // 重开时 GameState 背包已清空，这里只看该道具当前是否还在 m_items 里：
+    // 不在（已被拾取销毁）就按原坐标重新生成，避免重开后位置空缺。
+    const int ts = MapData::tileSize();
+    for (const SpawnItem &sp : m_spawnItems) {
+        bool alive = false;
+        for (PickupItem *it : m_items) {
+            if (it->itemId() == sp.itemId) {
+                alive = true;
+                break;
+            }
+        }
+        if (alive)
+            continue;
+
+        auto *item = new PickupItem(sp.itemId, sp.col, sp.row, ts);
+        m_items.append(item);
+        m_scene->addItem(item);
+    }
+
+    // 清掉残留按键与各类短冷却，把玩家放回本场景起点
+    m_pressedKeys.clear();
+    m_doorHintCooldown = 0;
+    m_feedCooldown = 0;
+
+    placePlayer('P');
+}
+
 // 绑定对话框
 void MapScene::attachDialogueWidget(DialogueWidget *widget)
 {
@@ -297,6 +390,12 @@ void MapScene::keyPressEvent(QKeyEvent *event)
         return;
     }
 
+    // 成员 C：非显示页不接收任何移动/交互按键，避免焦点残留误触发
+    if (!m_activePage) {
+        QGraphicsView::keyPressEvent(event);
+        return;
+    }
+
     // 密码面板打开时，键盘交给输入框，不处理移动/快捷键
     if (m_passwordOpen) {
         QGraphicsView::keyPressEvent(event);
@@ -342,6 +441,14 @@ void MapScene::keyReleaseEvent(QKeyEvent *event)
 
 void MapScene::loop()
 {
+    // 成员 C：所有场景的 loop() 并行运行，未显示的旧页直接跳过，
+    // 否则旧页玩家仍站在门上会被重复判定传送，造成两页来回闪。
+    if (!m_activePage) {
+        if (m_player)
+            m_player->setMovement(0, 0);
+        return;
+    }
+
     if (m_dialogueActive || m_passwordOpen) {
         m_pressedKeys.clear();
 
@@ -522,6 +629,20 @@ void MapScene::onSystemRepaired()
     m_passwordPanel->hide();
     m_passwordOpen = false;
     m_toast->showMessage(QStringLiteral("系统修复成功！封锁已解除"));
+
+    // 成员 C：密码输入正确后直接判定并弹出结局面板，错误密码不弹
+    if (!m_endingShown) {
+        m_endingShown = true;
+
+        const EndingJudge::Result result = EndingJudge::judgeDetailed();
+
+        // 停住玩家操作，避免结局面板弹出后还能走动
+        m_pressedKeys.clear();
+        if (m_player)
+            m_player->setMovement(0, 0);
+
+        m_endingPanel->showEnding(result.type, result.specialNpcs);
+    }
 }
 
 void MapScene::tryFeedPig()
@@ -658,14 +779,14 @@ void MapScene::tryExitEnding()
 
     m_endingShown = true;
 
-    const EndingJudge::EndingType type = EndingJudge::judge();
+    const EndingJudge::Result result = EndingJudge::judgeDetailed();
 
     // 弹结局面板并停住玩家操作
     m_pressedKeys.clear();
     if (m_player)
         m_player->setMovement(0, 0);
 
-    m_endingPanel->showEnding(type);
+    m_endingPanel->showEnding(result.type, result.specialNpcs);
 }
 
 // 走近道具自动拾取，无需按键
@@ -689,6 +810,10 @@ void MapScene::autoPickup(){
                      << "背包:" << GameState::instance()->inventory();
             m_items.removeAt(i);
             m_scene->removeItem(item);
+            // 若被拾取的正是喂猪掉落的隐藏记录，清空专属指针，
+            // 否则重开 resetForRestart() 会拿到悬空指针并 double free。
+            if (item == m_recordItem)
+                m_recordItem = nullptr;
             delete item;
         }
     }

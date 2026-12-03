@@ -2,6 +2,7 @@
 #define ENDINGJUDGE_H
 
 #include <QString>
+#include <QStringList>
 
 /**
  * @brief 四结局判定器（成员 C，第四阶段）。
@@ -24,14 +25,32 @@ public:
         BAD        // 未完成的项目：系统没修好，Build Failed
     };
 
+    /**
+     * @brief 判定结果（成员 C）。
+     *
+     * 除结局类型外，额外携带 SPECIAL 结局下好感达到专属线的 NPC 名单，
+     * 供结局面板显示"是哪一位（或全部）伙伴达标"。
+     */
+    struct Result {
+        EndingType type = BAD;
+        /** SPECIAL：好感达到 SPECIAL_AFFINITY 的 NPC id 列表（可能多人）。 */
+        QStringList specialNpcs;
+    };
+
     /** 根据当前 GameState 判定结局类型。 */
     static EndingType judge();
 
-    /** 结局类型 -> 展示标题（中文）。 */
-    static QString title(EndingType type);
+    /** 根据当前 GameState 判定结局，并返回达标 NPC 名单。 */
+    static Result judgeDetailed();
+
+    /** 结局类型 -> 展示标题（中文）。specialNpcs 用于 SPECIAL 名单拼接。 */
+    static QString title(EndingType type, const QStringList &specialNpcs = QStringList());
 
     /** 结局类型 -> 展示文案（占位，后续可按大纲润色）。 */
-    static QString description(EndingType type);
+    static QString description(EndingType type, const QStringList &specialNpcs = QStringList());
+
+    /** NPC id -> 中文显示名（成员 C 本地映射，不改成员 B 的对话数据）。 */
+    static QString npcDisplayName(const QString &npcId);
 
     // —— 阈值（占位，待与成员 B 对齐实际好感可达区间）——
     // 大纲：TRUE 需三人好感均达标；SPECIAL 需单人好感达专属线。

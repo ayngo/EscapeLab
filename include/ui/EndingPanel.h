@@ -24,13 +24,19 @@ public:
     explicit EndingPanel(QWidget *parent = nullptr);
 
     /** 按结局类型填充并弹出面板。 */
-    void showEnding(EndingJudge::EndingType type);
+    void showEnding(EndingJudge::EndingType type,
+                    const QStringList &specialNpcs = QStringList());
 
 signals:
     /** 玩家点击「重新开始」，请求外部重置并回到起点。 */
     void restartRequested();
 
+protected:
+    /** 父容器尺寸变化时，把遮罩铺满并把卡片重新居中（成员 C）。 */
+    void resizeEvent(QResizeEvent *event) override;
+
 private:
+    QWidget *m_card = nullptr;
     QLabel *m_title = nullptr;
     QLabel *m_desc = nullptr;
     QPushButton *m_restart = nullptr;

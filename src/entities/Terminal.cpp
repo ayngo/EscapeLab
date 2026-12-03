@@ -30,13 +30,14 @@ void Terminal::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     painter->setPen(QPen(QColor(40, 55, 80), 2));
     painter->drawRoundedRect(rect().adjusted(3, 6, -3, -3), 4, 4);
 
-    // 屏幕
-    const QRectF screen = rect().adjusted(8, 10, -8, -14);
+    // 屏幕：左右留足边距，避免"修复终端"四字被裁切
+    const QRectF screen = rect().adjusted(4, 10, -4, -14);
     painter->setBrush(QColor(120, 220, 180));
     painter->setPen(QPen(QColor(60, 140, 110), 1));
     painter->drawRect(screen);
 
     painter->setPen(QPen(QColor(20, 70, 55)));
-    painter->setFont(QFont(QStringLiteral("Microsoft YaHei"), 7));
+    // 字号缩小到 6，四字在窄屏幕内完整居中
+    painter->setFont(QFont(QStringLiteral("Microsoft YaHei"), 6));
     painter->drawText(screen, Qt::AlignCenter, QStringLiteral("修复终端"));
 }

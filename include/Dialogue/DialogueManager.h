@@ -19,6 +19,9 @@ public:
 
     bool isActive() const;
 
+    /** 强制结束当前对话（供重新开始时清理残留，不改动对话脚本内容）。 */
+    void end();
+
     void advance();
 
     void choose(int index);
