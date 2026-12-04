@@ -48,6 +48,7 @@ private:
     qreal m_vy = 0.0;
     int m_facing = 1;
     QPixmap m_sprite;
+    qreal m_walkPhase = 0.0;
 };
 
 #endif // PLAYER_H

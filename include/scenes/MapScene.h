@@ -83,6 +83,12 @@ protected:
         const QRectF &rect
         ) override;
 
+    /** 叠加层：场景名标签与切场景时的淡入遮罩。 */
+    void drawForeground(
+        QPainter *painter,
+        const QRectF &rect
+        ) override;
+
     void resizeEvent(QResizeEvent *event) override;
 
 private slots:
@@ -90,6 +96,15 @@ private slots:
 
 private:
     void buildWorld();
+
+    /**
+     * @brief 计算每个固体块的四邻接同类掩码。
+     *
+     * 只在外露的一侧压暗，2x2 的课桌/电脑才会拼成一整块家具，
+     * 而不是四个各自带边框的小方块。
+     */
+    void computeEdgeMasks();
+
     QList<QRectF> solidRects() const;
     void updateNpcProximity();
     void tryInteract();
@@ -147,6 +162,9 @@ private:
 
     qreal m_lastFrameMs;
     int m_portalCooldown = 0;
+
+    // 切场景淡入遮罩进度：1 全黑 -> 0 完全显示
+    qreal m_fade = 1.0;
 
     // 对话系统
     DialogueWidget *m_dialogueWidget = nullptr;

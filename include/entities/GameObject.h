@@ -29,6 +29,13 @@ public:
     /** 场景坐标下的精确逻辑碰撞矩形（不含画笔宽度膨胀）。 */
     QRectF logicalRect() const;
 
+    /**
+     * 设置四邻接同类掩码，用于只在外露边缘绘制暗边，
+     * 使相邻同类块拼成整块而不是各自带框。
+     * bit0=上 bit1=右 bit2=下 bit3=左，位为 1 表示该侧同类。
+     */
+    void setEdgeMask(int mask);
+
     static Type typeFromChar(QChar ch);
 
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
@@ -39,6 +46,7 @@ private:
     int m_gridCol;
     int m_gridRow;
     int m_tileSize;
+    int m_edgeMask = 0;
 };
 
 #endif // GAMEOBJECT_H

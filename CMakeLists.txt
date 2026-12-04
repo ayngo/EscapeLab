@@ -22,6 +22,7 @@ set(HEADERS
     include/core/GameManager.h
     include/core/MapData.h
     include/core/EndingJudge.h
+    include/core/TileArt.h
 
     include/ui/MainWindow.h
     include/ui/InventoryPanel.h
@@ -53,6 +54,7 @@ set(SOURCES
     src/core/GameManager.cpp
     src/core/MapData.cpp
     src/core/EndingJudge.cpp
+    src/core/TileArt.cpp
 
     src/ui/MainWindow.cpp
     src/ui/InventoryPanel.cpp

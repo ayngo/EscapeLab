@@ -11,6 +11,7 @@
 #include "scenes/MapScene.h"
 
 #include "core/GameState.h"
+#include "core/TileArt.h"
 #include "entities/Player.h"
 #include "entities/Portal.h"
 #include "entities/Npc.h"
@@ -20,10 +21,12 @@
 #include <QDebug>
 
 #include <QElapsedTimer>
+#include <QFontMetricsF>
 #include <QGraphicsScene>
 #include <QKeyEvent>
 #include <QLineF>
 #include <QPainter>
+#include <QRadialGradient>
 #include <QTimer>
 #include <QtMath>
 
@@ -217,6 +220,48 @@ void MapScene::buildWorld()
     m_scene->addItem(m_player);
 
     placePlayer('P');
+
+    computeEdgeMasks();
+}
+
+void MapScene::computeEdgeMasks()
+{
+    const int ts = MapData::tileSize();
+    const int rows = m_config.tiles.size();
+    const int cols = m_config.tiles.first().size();
+
+    auto charAt = [this, rows, cols](int row, int col) -> QChar {
+        if (row < 0 || row >= rows || col < 0 || col >= cols)
+            return QChar();
+        return m_config.tiles[row][col];
+    };
+
+    const auto items = m_scene->items();
+
+    for (QGraphicsItem *it : items) {
+        GameObject *obj = dynamic_cast<GameObject *>(it);
+
+        if (!obj)
+            continue;
+
+        const QRectF lr = obj->logicalRect();
+        const int col = static_cast<int>(lr.left()) / ts;
+        const int row = static_cast<int>(lr.top()) / ts;
+        const QChar self = charAt(row, col);
+
+        int mask = 0;
+
+        if (charAt(row - 1, col) == self)
+            mask |= 1;
+        if (charAt(row, col + 1) == self)
+            mask |= 2;
+        if (charAt(row + 1, col) == self)
+            mask |= 4;
+        if (charAt(row, col - 1) == self)
+            mask |= 8;
+
+        obj->setEdgeMask(mask);
+    }
 }
 
 QList<QRectF> MapScene::solidRects() const
@@ -247,6 +292,7 @@ void MapScene::placePlayer(QChar spawnChar)
     m_player->setMovement(0, 0);
 
     m_portalCooldown = 20;
+    m_fade = 1.0;
 
     setFocus();
 }
@@ -465,6 +511,16 @@ void MapScene::loop()
 
     if (dt <= 0 || dt > 0.1)
         dt = 1.0 / 60.0;
+
+    // 淡入推进（放在对话/密码面板早退之后，避免面板打开时卡在全黑）
+    if (m_fade > 0.0) {
+        m_fade -= dt * 2.8;
+
+        if (m_fade <= 0.0)
+            m_fade = 0.0;
+
+        viewport()->update();
+    }
 
     int hx = 0;
     int hy = 0;
@@ -851,18 +907,97 @@ void MapScene::drawBackground(QPainter *painter, const QRectF &rect)
             const QRectF cell(col * ts, row * ts, ts, ts);
 
             const bool even = (row + col) % 2 == 0;
+            const QPixmap pm = TileArt::floor(even);
 
-            painter->fillRect(
-                cell,
-                even ? QColor(48, 56, 78) : QColor(44, 51, 72)
-                );
-
-            painter->setPen(QPen(QColor(34, 40, 58), 1));
-            painter->drawRect(cell);
+            if (pm.isNull()) {
+                painter->fillRect(
+                    cell,
+                    even ? QColor(48, 56, 78) : QColor(44, 51, 72)
+                    );
+            }
+            else {
+                painter->drawPixmap(cell, pm, QRectF(pm.rect()));
+            }
         }
     }
 
+    // 径向暗角：视线聚焦到画面中心，同时让视野边缘显得更深沉
+    QRadialGradient vignette(
+        rect.center(),
+        qMax(rect.width(), rect.height()) * 0.72
+        );
+    vignette.setColorAt(0.0, QColor(6, 9, 16, 0));
+    vignette.setColorAt(0.72, QColor(6, 9, 16, 40));
+    vignette.setColorAt(1.0, QColor(4, 6, 12, 130));
+    painter->fillRect(rect, vignette);
+
     Q_UNUSED(sr)
+}
+
+void MapScene::drawForeground(QPainter *painter, const QRectF &rect)
+{
+    QGraphicsView::drawForeground(painter, rect);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setRenderHint(QPainter::TextAntialiasing, true);
+
+    // 左上角场景名标签：切场景后能立刻确认自己到了哪一层
+    const QRectF sr = m_scene->sceneRect();
+    const QRectF vr = rect;
+
+    if (vr.intersects(QRectF(sr.left(), sr.top(), sr.width(), 52))) {
+        const QString name = m_config.displayName.isEmpty()
+                                 ? QStringLiteral("实验楼")
+                                 : m_config.displayName;
+
+        QFont f = painter->font();
+        f.setPixelSize(17);
+        f.setBold(true);
+        painter->setFont(f);
+
+        const QFontMetricsF fm(f);
+        const qreal padH = 13.0;
+        const qreal dot = 8.0;
+        const qreal textW = fm.horizontalAdvance(name);
+        const qreal w = padH * 2 + dot + 8.0 + textW;
+        const qreal h = fm.height() + 12.0;
+
+        // 顶部居中：左上角被背包按钮占了，放中间不会被遮
+        const QRectF pill(sr.center().x() - w / 2.0, sr.top() + 12, w, h);
+
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(12, 18, 30, 190));
+        painter->drawRoundedRect(pill, h / 2.0, h / 2.0);
+
+        painter->setBrush(QColor(96, 210, 190));
+        painter->drawEllipse(
+            QPointF(pill.left() + padH + dot / 2.0, pill.center().y()),
+            dot / 2.0,
+            dot / 2.0
+            );
+
+        painter->setPen(QColor(226, 238, 246));
+        painter->drawText(
+            QRectF(
+                pill.left() + padH + dot + 8.0,
+                pill.top(),
+                textW + 2.0,
+                h
+                ),
+            Qt::AlignLeft | Qt::AlignVCenter,
+            name
+            );
+    }
+
+    // 切场景淡入：从全黑渐显，避免画面硬切
+    if (m_fade > 0.001) {
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(0, 0, 0, static_cast<int>(255 * qBound(0.0, m_fade, 1.0))));
+        painter->drawRect(vr);
+    }
+
+    painter->restore();
 }
 
 // 窗口大小改变时，重新调整对话框位置

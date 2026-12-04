@@ -1,6 +1,9 @@
 #include "entities/Player.h"
 
+#include "core/TileArt.h"
+
 #include <QPainter>
+#include <QtMath>
 
 Player::Player(int tileSize, QGraphicsItem *parent)
     : QGraphicsObject(parent),
@@ -22,6 +25,15 @@ void Player::tick(qreal deltaSeconds, const QList<QRectF> &solids)
 {
     const qreal stepX = m_vx * m_speed * deltaSeconds;
     const qreal stepY = m_vy * m_speed * deltaSeconds;
+
+    if (m_vx != 0.0 || m_vy != 0.0) {
+        m_walkPhase += deltaSeconds * 9.0;
+        if (m_walkPhase > 1e6)
+            m_walkPhase = 0.0;
+        update();
+    } else {
+        m_walkPhase = 0.0;
+    }
 
     if (stepX != 0.0) {
         const qreal oldX = x();
@@ -80,13 +92,31 @@ void Player::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     Q_UNUSED(option)
     Q_UNUSED(widget)
 
-    if (!m_sprite.isNull()) {
-        painter->setRenderHint(QPainter::SmoothPixmapTransform);
-        painter->drawPixmap(boundingRect().toRect(), m_sprite);
+    const QRectF r = boundingRect();
+
+    // 脚下投影，让角色在地板上"落地"
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(QColor(0, 0, 0, 72));
+    painter->drawEllipse(QRectF(r.left() + 4, r.bottom() - 7, r.width() - 8, 7));
+
+    const QPixmap pm = m_sprite.isNull() ? TileArt::get(TileArt::player()) : m_sprite;
+    if (!pm.isNull()) {
+        const qreal bob = m_walkPhase > 0.0 ? -qAbs(qSin(m_walkPhase)) : 0.0;
+        const QRectF target((r.width() - pm.width()) / 2.0,
+                            r.bottom() - pm.height() + bob,
+                            pm.width(), pm.height());
+        if (m_facing < 0) {
+            painter->save();
+            painter->translate(target.center());
+            painter->scale(-1.0, 1.0);
+            painter->translate(-target.center());
+            painter->drawPixmap(target, pm, QRectF(pm.rect()));
+            painter->restore();
+        } else {
+            painter->drawPixmap(target, pm, QRectF(pm.rect()));
+        }
         return;
     }
-
-    const QRectF r = boundingRect();
 
     painter->setPen(Qt::NoPen);
     painter->setBrush(QColor(70, 110, 200));

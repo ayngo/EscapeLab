@@ -1,5 +1,7 @@
 #include "entities/Portal.h"
 
+#include "core/TileArt.h"
+
 #include <QPainter>
 
 Portal::Portal(int gridCol, int gridRow, int tileSize, QChar doorChar,
@@ -33,7 +35,15 @@ void Portal::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     Q_UNUSED(widget)
 
     const QRectF r = rect();
-    painter->fillRect(r, QColor(40, 48, 66));
+
+    // 门洞凹槽底色，避免贴图透明边缘漏出地板
+    painter->fillRect(r, QColor(26, 32, 44));
+
+    const QPixmap pm = TileArt::get(TileArt::door());
+    if (!pm.isNull()) {
+        painter->drawPixmap(r, pm, QRectF(pm.rect()));
+        return;
+    }
 
     const QRectF door = r.adjusted(5, 3, -5, -2);
     painter->fillRect(door, QColor(124, 207, 178));

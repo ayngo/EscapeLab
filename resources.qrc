@@ -4,6 +4,7 @@
         <file>assets/backgrounds/lab_hall_b.jpg</file>
         <file>assets/backgrounds/nankai_front.jpg</file>
         <file>assets/backgrounds/lab_dusk.jpg</file>
+        <file>assets/backgrounds/start_night.jpg</file>
         <file>assets/characters/naiwa_think.png</file>
         <file>assets/characters/naiwa_stand.jpg</file>
         <file>assets/characters/naiwa_thumbs.jpg</file>
@@ -11,5 +12,20 @@
         <file>assets/characters/doubao_full.jpg</file>
         <file>assets/characters/pig_stand.jpg</file>
         <file>assets/characters/pig_lie.jpg</file>
+        <file>assets/characters/player_idle.png</file>
+        <file>assets/tiles/tile_wall.png</file>
+        <file>assets/tiles/tile_floor_a.png</file>
+        <file>assets/tiles/tile_floor_b.png</file>
+        <file>assets/tiles/tile_desk.png</file>
+        <file>assets/tiles/tile_desk_tl.png</file>
+        <file>assets/tiles/tile_desk_tr.png</file>
+        <file>assets/tiles/tile_desk_bl.png</file>
+        <file>assets/tiles/tile_desk_br.png</file>
+        <file>assets/tiles/tile_computer.png</file>
+        <file>assets/tiles/tile_computer_tl.png</file>
+        <file>assets/tiles/tile_computer_tr.png</file>
+        <file>assets/tiles/tile_computer_bl.png</file>
+        <file>assets/tiles/tile_computer_br.png</file>
+        <file>assets/tiles/tile_door.png</file>
     </qresource>
 </RCC>
