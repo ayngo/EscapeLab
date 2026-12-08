@@ -1,6 +1,7 @@
 #include "entities/PickupItem.h"
 
-#include <QFont>
+#include "core/ItemArt.h"
+
 #include <QPainter>
 
 PickupItem::PickupItem(const QString &itemId, int gridCol, int gridRow,
@@ -31,40 +32,28 @@ void PickupItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option
     Q_UNUSED(option)
     Q_UNUSED(widget)
 
-    // 道具整体缩小一点，摆在格子中间，像地上的小物件
-    const QRectF r = rect().adjusted(4, 12, -4, -12);
+    const qreal ts = rect().width();
 
-    // 按道具 id 选择颜色与显示文字（成员 C 道具外观）
-    QColor fill, border;
-    QString label;
+    // 地面光晕：让道具在暗色地板上一眼能看见
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(QColor(245, 213, 138, 45));
+    painter->drawEllipse(
+        QPointF(rect().center().x(), rect().bottom() - ts * 0.16),
+        ts * 0.34,
+        ts * 0.15
+        );
 
-    if (m_itemId == QStringLiteral("key_classroom")) {
-        fill = QColor(230, 200, 90);     // 金黄，门禁卡
-        border = QColor(170, 140, 40);
-        label = QStringLiteral("门禁卡");
-    } else if (m_itemId == QStringLiteral("lab_password_note")) {
-        fill = QColor(245, 240, 220);    // 米白纸，密码纸条
-        border = QColor(150, 140, 110);
-        label = QStringLiteral("纸条");
-    } else if (m_itemId == QStringLiteral("cookie")) {
-        fill = QColor(190, 140, 90);     // 棕黄，饼干
-        border = QColor(120, 80, 40);
-        label = QStringLiteral("饼干");
-    } else if (m_itemId == QStringLiteral("hidden_record")) {
-        fill = QColor(150, 170, 200);    // 蓝灰，隐藏记录
-        border = QColor(90, 110, 140);
-        label = QStringLiteral("记录");
-    } else {
-        fill = QColor(210, 210, 210);
-        border = QColor(120, 120, 120);
-        label = QStringLiteral("道具");
-    }
+    // 图标本体：统一由 ItemArt 绘制，和背包里的图标完全一致
+    const int iconSize = static_cast<int>(ts * 0.80);
+    const QPixmap pm = ItemArt::icon(m_itemId, iconSize);
 
-    painter->setBrush(fill);
-    painter->setPen(QPen(border, 2));
-    painter->drawRoundedRect(r, 4, 4);
+    const QRectF target(
+        rect().center().x() - iconSize / 2.0,
+        rect().center().y() - iconSize / 2.0 - ts * 0.06,
+        iconSize,
+        iconSize
+        );
 
-    painter->setPen(QPen(QColor(60, 50, 30)));
-    painter->setFont(QFont(QStringLiteral("Microsoft YaHei"), 8));
-    painter->drawText(r, Qt::AlignCenter, label);
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter->drawPixmap(target, pm, QRectF(pm.rect()));
 }

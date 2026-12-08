@@ -4,6 +4,7 @@
 
 #include <QGraphicsView>
 #include <QHash>
+#include <QPointF>
 #include <QSet>
 
 #include "core/MapData.h"
@@ -18,6 +19,7 @@ class ToastTip;
 class Terminal;
 class PasswordPanel;
 class EndingPanel;
+class GuideOverlay;
 class QGraphicsScene;
 class QTimer;
 class QResizeEvent;
@@ -62,6 +64,14 @@ public:
      * 移除喂猪后落地的隐藏记录，并把玩家放回本场景起点。
      */
     void resetForRestart();
+
+    /**
+     * @brief 弹出开局引导（成员 C）。
+     *
+     * 只在本次运行的第一次开局时出现，从结局重新开始不会再打断玩家；
+     * 具体是否真的弹出由 GuideOverlay 内部的一次性标志决定。
+     */
+    void showOpeningGuide();
 
 signals:
     void portalRequested(
@@ -130,6 +140,11 @@ private:
     /** 出口场景踩终点 S：判定结局并弹出结局面板（成员 C，第四阶段）。 */
     void tryExitEnding();
 
+    /**
+     * @brief 按 H 或长时间没进展时，弹一条"下一步该做什么"的提示（成员 C）。
+     */
+    void tryHint();
+
     static QString npcIdFromChar(QChar ch);
 
     MapConfig m_config;
@@ -189,6 +204,14 @@ private:
     // 结局面板（成员 C，第四阶段）
     EndingPanel *m_endingPanel = nullptr;
     bool m_endingShown = false;
+
+    // 开局引导（成员 C，UI 优化）：全屏三页卡片，只在首次开局出现
+    GuideOverlay *m_guide = nullptr;
+
+    // 卡关检测（成员 C，UI 优化）：玩家位置长时间不变就主动给提示
+    QPointF m_lastIdlePos;
+    qreal m_idleSeconds = 0.0;
+    int m_hintShown = 0;
 };
 
 #endif

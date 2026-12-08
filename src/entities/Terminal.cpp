@@ -1,4 +1,5 @@
 #include "entities/Terminal.h"
+#include "core/ItemArt.h"
 
 #include <QFont>
 #include <QPainter>
@@ -6,9 +7,9 @@
 Terminal::Terminal(int gridCol, int gridRow, int tileSize,
                    QGraphicsItem *parent)
     : QGraphicsRectItem(0, 0, tileSize, tileSize, parent),
-      m_gridCol(gridCol),
-      m_gridRow(gridRow),
-      m_tileSize(tileSize)
+    m_gridCol(gridCol),
+    m_gridRow(gridRow),
+    m_tileSize(tileSize)
 {
     setPos(gridCol * tileSize, gridRow * tileSize);
 }
@@ -25,19 +26,14 @@ void Terminal::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     Q_UNUSED(option)
     Q_UNUSED(widget)
 
-    // 机身
-    painter->setBrush(QColor(70, 90, 120));
-    painter->setPen(QPen(QColor(40, 55, 80), 2));
-    painter->drawRoundedRect(rect().adjusted(3, 6, -3, -3), 4, 4);
+    QPixmap icon = ItemArt::icon(QStringLiteral("terminal"), m_tileSize);
+    painter->drawPixmap(rect(), icon, icon.rect());
 
-    // 屏幕：左右留足边距，避免"修复终端"四字被裁切
-    const QRectF screen = rect().adjusted(4, 10, -4, -14);
-    painter->setBrush(QColor(120, 220, 180));
-    painter->setPen(QPen(QColor(60, 140, 110), 1));
-    painter->drawRect(screen);
-
-    painter->setPen(QPen(QColor(20, 70, 55)));
-    // 字号缩小到 6，四字在窄屏幕内完整居中
-    painter->setFont(QFont(QStringLiteral("Microsoft YaHei"), 6));
-    painter->drawText(screen, Qt::AlignCenter, QStringLiteral("修复终端"));
+    QRectF textArea = rect().adjusted(m_tileSize * 0.22,
+                                      m_tileSize * 0.22,
+                                      -m_tileSize * 0.22,
+                                      -m_tileSize * 0.43);
+    painter->setPen(QColor(255, 220, 140));
+    painter->setFont(QFont(QStringLiteral("Microsoft YaHei"), 7));
+    painter->drawText(textArea, Qt::AlignCenter, QStringLiteral("终端"));
 }

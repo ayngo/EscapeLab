@@ -1,5 +1,7 @@
 #include "ui/EndingPanel.h"
 
+#include "core/HintAdvisor.h"
+
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -27,6 +29,9 @@ EndingPanel::EndingPanel(QWidget *parent)
         "}"
         "QLabel#endingDesc {"
         "  color: #D8DCE8; font-size: 16px;"
+        "}"
+        "QLabel#endingExtra {"
+        "  color: #91A9C8; font-size: 13px;"
         "}"
         "QPushButton {"
         "  background-color: #F5D58A; color: #2a2010; border: none;"
@@ -61,6 +66,14 @@ EndingPanel::EndingPanel(QWidget *parent)
     m_desc->setWordWrap(true);
     cardLayout->addWidget(m_desc);
 
+    // 成员 C：结局缺口提示，默认隐藏，命中 GOOD / BAD 时才显示
+    m_extra = new QLabel(QStringLiteral(""), m_card);
+    m_extra->setObjectName("endingExtra");
+    m_extra->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_extra->setWordWrap(true);
+    m_extra->hide();
+    cardLayout->addWidget(m_extra);
+
     m_restart = new QPushButton(QStringLiteral("重新开始"), m_card);
     cardLayout->addWidget(m_restart, 0, Qt::AlignCenter);
 
@@ -73,6 +86,21 @@ void EndingPanel::showEnding(EndingJudge::EndingType type,
 {
     m_title->setText(EndingJudge::title(type, specialNpcs));
     m_desc->setText(EndingJudge::description(type, specialNpcs));
+
+    // 成员 C：非 TRUE 结局时，把"还差什么"列出来，玩家知道下次怎么玩
+    const QStringList gaps = HintAdvisor::missingConditions();
+
+    if (type != EndingJudge::TRUE && !gaps.isEmpty()) {
+        QString text = QStringLiteral("这一次还差：");
+        for (const QString &gap : gaps)
+            text += QStringLiteral("\n· ") + gap;
+
+        m_extra->setText(text);
+        m_extra->show();
+    } else {
+        m_extra->clear();
+        m_extra->hide();
+    }
 
     // 铺满父容器（viewport）并把卡片居中，再弹出。
     // 注意：不能用自身 rect()，面板首次显示前未被布局管理，rect() 可能是 0×0。

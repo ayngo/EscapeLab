@@ -69,6 +69,7 @@ void PasswordPanel::openPanel()
 {
     m_edit->clear();
     m_hint->setText(QStringLiteral(""));
+    m_wrongCount = 0;
     show();
     raise();
     m_edit->setFocus();
@@ -82,7 +83,16 @@ void PasswordPanel::onSubmit()
     if (m_edit->text().trimmed() == kAdminPassword) {
         emit repaired();
     } else {
-        m_hint->setText(QStringLiteral("密码错误，请重试"));
+        ++m_wrongCount;
+
+        // 错满 3 次给一句方向性提示（不直接报答案），避免卡在这儿出不去
+        if (m_wrongCount >= 3) {
+            m_hint->setText(QStringLiteral(
+                "提示：密码就写在那张密码纸条里——按 R 看 for 循环的条件"));
+        } else {
+            m_hint->setText(QStringLiteral("密码错误，请重试"));
+        }
+
         m_edit->clear();
         m_edit->setFocus();
     }

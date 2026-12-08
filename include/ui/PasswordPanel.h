@@ -36,6 +36,9 @@ private:
     QPushButton *m_cancel;
     QLabel *m_hint;
 
+    /** 本次打开后输错的次数：错 3 次就给一句方向性提示（成员 C）。 */
+    int m_wrongCount = 0;
+
     void onSubmit();
 };
 

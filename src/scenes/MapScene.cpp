@@ -4,7 +4,9 @@
 #include "ui/ToastTip.h"
 #include "ui/PasswordPanel.h"
 #include "ui/EndingPanel.h"
+#include "ui/GuideOverlay.h"
 #include "core/EndingJudge.h"
+#include "core/HintAdvisor.h"
 #include "entities/Terminal.h"
 #include <QResizeEvent>
 
@@ -95,6 +97,18 @@ MapScene::MapScene(const MapConfig &config, QWidget *parent)
         this,
         &MapScene::restartRequested
         );
+
+    // 开局引导（成员 C）：盖在教室页上的三页卡片，只在首次开局弹出
+    m_guide = new GuideOverlay(viewport());
+    m_guide->setParent(viewport());
+    connect(m_guide, &GuideOverlay::finished, this, [this]() {
+        m_pressedKeys.clear();
+        if (m_player)
+            m_player->setMovement(0, 0);
+        setFocus();
+    });
+
+    m_lastIdlePos = QPointF(0, 0);
 }
 
 QString MapScene::sceneId() const
@@ -324,6 +338,20 @@ void MapScene::onLeft()
         m_player->setMovement(0, 0);
 }
 
+// 弹出开局引导（成员 C）：只在首次开局出现，重开不再打断
+void MapScene::showOpeningGuide()
+{
+    if (!m_guide)
+        return;
+
+    // 引导期间停住玩家，避免盖着卡片还能走动
+    m_pressedKeys.clear();
+    if (m_player)
+        m_player->setMovement(0, 0);
+
+    m_guide->showBriefing();
+}
+
 // 重新开始：清理本场景内的一次性状态（成员 C）
 void MapScene::resetForRestart()
 {
@@ -375,6 +403,10 @@ void MapScene::resetForRestart()
     m_pressedKeys.clear();
     m_doorHintCooldown = 0;
     m_feedCooldown = 0;
+
+    // 卡关计时一起复位，重开后重新开始观察
+    m_idleSeconds = 0.0;
+    m_hintShown = 0;
 
     placePlayer('P');
 }
@@ -436,6 +468,12 @@ void MapScene::keyPressEvent(QKeyEvent *event)
         return;
     }
 
+    // 开局引导盖在最上层时不接收任何游戏按键，避免边走边关卡片
+    if (m_guide && m_guide->isVisible()) {
+        QGraphicsView::keyPressEvent(event);
+        return;
+    }
+
     // 成员 C：非显示页不接收任何移动/交互按键，避免焦点残留误触发
     if (!m_activePage) {
         QGraphicsView::keyPressEvent(event);
@@ -472,6 +510,12 @@ void MapScene::keyPressEvent(QKeyEvent *event)
         return;
     }
 
+    // H：卡住了，主动向系统要一句提示（成员 C，UI 优化）
+    if (event->key() == Qt::Key_H) {
+        tryHint();
+        return;
+    }
+
     m_pressedKeys.insert(event->key());
 
     QGraphicsView::keyPressEvent(event);
@@ -490,6 +534,14 @@ void MapScene::loop()
     // 成员 C：所有场景的 loop() 并行运行，未显示的旧页直接跳过，
     // 否则旧页玩家仍站在门上会被重复判定传送，造成两页来回闪。
     if (!m_activePage) {
+        if (m_player)
+            m_player->setMovement(0, 0);
+        return;
+    }
+
+    // 开局引导打开时暂停世界，卡片关掉之后才允许走动
+    if (m_guide && m_guide->isVisible()) {
+        m_pressedKeys.clear();
         if (m_player)
             m_player->setMovement(0, 0);
         return;
@@ -552,6 +604,33 @@ void MapScene::loop()
 
     m_player->setMovement(vx, vy);
     m_player->tick(dt, solidRects());
+
+    // —— 卡关检测（成员 C，UI 优化）——
+    // 玩家位置长时间几乎不变（站在原地震键盘、撞墙、找不到东西）就主动提示，
+    // 位置一变就清零，保证提示不会打扰正常探索。
+    {
+        const QPointF pos = m_player->pos();
+
+        if (QLineF(pos, m_lastIdlePos).length() > 2.0) {
+            m_lastIdlePos = pos;
+            m_idleSeconds = 0.0;
+            m_hintShown = 0;
+        }
+        else {
+            m_idleSeconds += dt;
+
+            const qreal need = (m_hintShown == 0) ? 22.0 : 26.0;
+
+            if (m_idleSeconds > need) {
+                m_idleSeconds = 0.0;
+                ++m_hintShown;
+                m_toast->showMessage(
+                    HintAdvisor::stuckMessage(m_config.id),
+                    7000
+                    );
+            }
+        }
+    }
 
     if (m_portalCooldown > 0)
         --m_portalCooldown;
@@ -686,6 +765,10 @@ void MapScene::onSystemRepaired()
     m_passwordOpen = false;
     m_toast->showMessage(QStringLiteral("系统修复成功！封锁已解除"));
 
+    // 进度推进，卡关计时清零
+    m_idleSeconds = 0.0;
+    m_hintShown = 0;
+
     // 成员 C：密码输入正确后直接判定并弹出结局面板，错误密码不弹
     if (!m_endingShown) {
         m_endingShown = true;
@@ -808,6 +891,25 @@ void MapScene::tryReadRecord()
         );
 }
 
+// 按 H / 卡关时：给一句具体的下一步提示（成员 C，UI 优化）
+void MapScene::tryHint()
+{
+    if (m_dialogueActive || m_passwordOpen)
+        return;
+
+    if (!m_toast)
+        return;
+
+    m_toast->showMessage(
+        HintAdvisor::stuckMessage(m_config.id),
+        8000
+        );
+
+    // 手动要过一次提示，把自动提示的计时往后推，避免紧接着又弹
+    m_idleSeconds = 0.0;
+    m_hintShown = qMax(1, m_hintShown);
+}
+
 // 出口场景踩终点 S：判定结局并弹出结局面板（成员 C，第四阶段，方案 A）
 void MapScene::tryExitEnding()
 {
@@ -862,6 +964,20 @@ void MapScene::autoPickup(){
 
         if (d < MapData::tileSize() * 1.6) {
             GameState::instance()->addItem(item->itemId());
+
+            // 捡到东西时给一条即时反馈，玩家不用去翻背包才知道拿到了什么
+            if (m_toast) {
+                m_toast->showMessage(
+                    QStringLiteral("捡到：%1")
+                        .arg(InventoryPanel::itemName(item->itemId())),
+                    2200
+                    );
+            }
+
+            // 有进展了，卡关计时清零
+            m_idleSeconds = 0.0;
+            m_hintShown = 0;
+
             qDebug() << "自动捡到:" << item->itemId()
                      << "背包:" << GameState::instance()->inventory();
             m_items.removeAt(i);
@@ -1031,5 +1147,10 @@ void MapScene::resizeEvent(QResizeEvent *event)
         const int x = (viewport()->width() - m_passwordPanel->width()) / 2;
         const int y = (viewport()->height() - m_passwordPanel->height()) / 2;
         m_passwordPanel->move(qMax(0, x), qMax(0, y));
+    }
+
+    // 开局引导要始终铺满整个视口
+    if (m_guide && m_guide->isVisible()) {
+        m_guide->setGeometry(0, 0, viewport()->width(), viewport()->height());
     }
 }

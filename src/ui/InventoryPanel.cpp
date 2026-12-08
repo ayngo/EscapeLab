@@ -1,16 +1,19 @@
 #include "ui/InventoryPanel.h"
 
 #include <QEvent>
-#include <QMouseEvent>
-#include <QLabel>
-#include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QLabel>
+#include <QPixmap>
+#include <QVBoxLayout>
 
 #include "core/GameState.h"
+#include "core/ItemArt.h"
 
 namespace {
 // 左上角小图标尺寸
 const int ICON_SIZE = 44;
+// 列表里每行道具图标的尺寸
+const int ROW_ICON = 26;
 }
 
 InventoryPanel::InventoryPanel(QWidget *parent)
@@ -23,39 +26,22 @@ InventoryPanel::InventoryPanel(QWidget *parent)
     // 这个外层容器只负责摆图标，本身不画背景
     setStyleSheet("#InventoryPanel { background: transparent; }");
 
-    // —— 小背包图标（可点击）——
-    m_icon = new QLabel("背包", this);
+    // —— 小背包图标（可点击，手绘背包，不再用文字）——
+    m_icon = new QLabel(this);
     m_icon->setAlignment(Qt::AlignCenter);
     m_icon->setFixedSize(ICON_SIZE, ICON_SIZE);
+    m_icon->setPixmap(ItemArt::bagIcon(28));
     m_icon->move(0, 0);
     m_icon->setCursor(Qt::PointingHandCursor);
+    m_icon->setToolTip(QStringLiteral("背包（Tab）"));
     m_icon->setStyleSheet(
         "QLabel {"
         "  background-color: rgba(15, 24, 42, 220);"
         "  border: 2px solid #91A9C8;"
         "  border-radius: 10px;"
-        "  color: #F5D58A;"
-        "  font-size: 13px;"
-        "  font-weight: bold;"
         "}"
         );
     m_icon->installEventFilter(this);
-
-    // —— 数量角标 ——
-    m_badge = new QLabel("0", this);
-    m_badge->setAlignment(Qt::AlignCenter);
-    m_badge->setFixedSize(18, 18);
-    m_badge->move(ICON_SIZE - 12, -4);
-    m_badge->setStyleSheet(
-        "QLabel {"
-        "  background-color: #E06666;"
-        "  color: white;"
-        "  border-radius: 9px;"
-        "  font-size: 11px;"
-        "  font-weight: bold;"
-        "}"
-        );
-    m_badge->hide();
 
     // —— 弹出的物品列表（默认隐藏）——
     // 父级直接用 viewport（this 的父控件），避免被 44x44 的图标容器裁剪
@@ -67,24 +53,48 @@ InventoryPanel::InventoryPanel(QWidget *parent)
         "  border: 2px solid #91A9C8;"
         "  border-radius: 10px;"
         "}"
+        "#invRow { border-radius: 6px; }"
+        "#invRow:hover { background-color: rgba(145, 169, 200, 60); }"
         );
 
     auto *popupLayout = new QVBoxLayout(m_popup);
     popupLayout->setContentsMargins(12, 10, 12, 10);
-    popupLayout->setSpacing(4);
+    popupLayout->setSpacing(6);
 
-    auto *title = new QLabel("背包（悬停查看用途）", m_popup);
-    title->setStyleSheet(
+    auto *titleRow = new QHBoxLayout();
+    titleRow->setContentsMargins(0, 0, 0, 0);
+    titleRow->setSpacing(8);
+
+    auto *titleIcon = new QLabel(m_popup);
+    titleIcon->setPixmap(ItemArt::bagIcon(20));
+    titleIcon->setFixedSize(20, 20);
+
+    m_title = new QLabel(QStringLiteral("背包"), m_popup);
+    m_title->setStyleSheet(
         "font-size: 15px; font-weight: bold; color: #F5D58A;"
         );
-    popupLayout->addWidget(title);
 
-    // 条目容器：每个道具一行，悬停该行显示用途/用法
+    titleRow->addWidget(titleIcon);
+    titleRow->addWidget(m_title);
+    titleRow->addStretch();
+    popupLayout->addLayout(titleRow);
+
+    // 细分割线，和卡片描边风格统一
+    auto *line = new QWidget(m_popup);
+    line->setFixedHeight(1);
+    line->setStyleSheet("background-color: rgba(145, 169, 200, 90);");
+    popupLayout->addWidget(line);
+
+    // 条目容器：每个道具一行（图标 + 名称），悬停该行显示用途/用法
     m_listBox = new QWidget(m_popup);
     auto *boxLayout = new QVBoxLayout(m_listBox);
     boxLayout->setContentsMargins(0, 0, 0, 0);
     boxLayout->setSpacing(2);
     popupLayout->addWidget(m_listBox);
+
+    auto *footer = new QLabel(QStringLiteral("Tab 关闭 · 悬停查看用途"), m_popup);
+    footer->setStyleSheet("font-size: 11px; color: #91A9C8;");
+    popupLayout->addWidget(footer);
 
     // —— 悬停提示气泡（默认隐藏）——
     m_tip = new QLabel(parentWidget());
@@ -120,13 +130,7 @@ void InventoryPanel::refresh()
     const QStringList items = GameState::instance()->inventory();
 
     // 角标数量
-    if (items.isEmpty()) {
-        m_badge->hide();
-    } else {
-        m_badge->setText(QString::number(items.size()));
-        m_badge->show();
-        m_badge->raise();
-    }
+    m_title->setText(QStringLiteral("背包 · %1 件").arg(items.size()));
 
     // 清空旧条目
     QLayoutItem *child;
@@ -136,31 +140,46 @@ void InventoryPanel::refresh()
     }
 
     if (items.isEmpty()) {
-        auto *empty = new QLabel("（空）", m_listBox);
-        empty->setStyleSheet("font-size: 13px; color: white;");
+        auto *empty = new QLabel(QStringLiteral("空空的，去房间里找找发光的道具吧"), m_listBox);
+        empty->setWordWrap(true);
+        empty->setStyleSheet("font-size: 13px; color: #A9B7CC;");
         m_listBox->layout()->addWidget(empty);
-        return;
+    } else {
+        // 每条道具一行：图标 + 名称 + 右侧问号，悬停显示用途/用法
+        for (const QString &itemId : items) {
+            auto *row = new QWidget(m_listBox);
+            row->setObjectName("invRow");
+            row->setAttribute(Qt::WA_StyledBackground, true);
+
+            auto *h = new QHBoxLayout(row);
+            h->setContentsMargins(6, 4, 6, 4);
+            h->setSpacing(8);
+
+            auto *icon = new QLabel(row);
+            icon->setPixmap(ItemArt::icon(itemId, ROW_ICON));
+            icon->setFixedSize(ROW_ICON, ROW_ICON);
+
+            auto *name = new QLabel(itemName(itemId), row);
+            name->setStyleSheet("font-size: 13px; color: #E8EEFA;");
+
+            auto *mark = new QLabel(QStringLiteral("?"), row);
+            mark->setStyleSheet("font-size: 12px; color: #91A9C8;");
+
+            h->addWidget(icon);
+            h->addWidget(name);
+            h->addStretch();
+            h->addWidget(mark);
+
+            row->setProperty("invTip", itemTip(itemId));
+            row->installEventFilter(this);
+
+            m_listBox->layout()->addWidget(row);
+        }
     }
 
-    // 每条道具一个可悬停行：悬停显示用途/用法，移开只留道具名
-    for (const QString &itemId : items) {
-        auto *row = new QLabel("· " + itemName(itemId), m_listBox);
-        row->setStyleSheet(
-            "QLabel {"
-            "  font-size: 13px; color: white; padding: 3px 4px;"
-            "  border-radius: 6px;"
-            "}"
-            "QLabel:hover { background-color: rgba(145,169,200,60); }"
-            );
-
-        const QString tipText = itemTip(itemId);
-
-        // 悬停：显示提示气泡；离开：隐藏
-        row->installEventFilter(this);
-        row->setProperty("invTip", tipText);
-
-        m_listBox->layout()->addWidget(row);
-    }
+    // 条目变了，弹窗高度要跟着重算
+    if (m_open)
+        updatePopupGeometry();
 }
 
 void InventoryPanel::toggleList()
@@ -168,6 +187,8 @@ void InventoryPanel::toggleList()
     m_open = !m_open;
 
     if (m_open) {
+        // 打开前先按当前内容定一次尺寸，避免沿用旧的 140 高度
+        m_popup->adjustSize();
         updatePopupGeometry();
         m_popup->show();
         m_popup->raise();
@@ -179,10 +200,14 @@ void InventoryPanel::toggleList()
 
 void InventoryPanel::updatePopupGeometry()
 {
-    // 弹出框贴着图标右下方，宽度 200，高度按内容
-    const int x = 12 + ICON_SIZE + 8;
-    const int y = 12;
-    m_popup->setGeometry(x, y, 200, 140);
+    // 弹出框贴着图标右下方，宽度固定 230，高度按内容自适应
+    m_popup->setFixedWidth(230);
+    m_popup->adjustSize();
+
+    const int h = m_popup->sizeHint().height();
+
+    m_popup->resize(230, h);
+    m_popup->move(12 + ICON_SIZE + 10, 12);
 }
 
 bool InventoryPanel::eventFilter(QObject *watched, QEvent *event)
@@ -197,11 +222,13 @@ bool InventoryPanel::eventFilter(QObject *watched, QEvent *event)
     if (watched->property("invTip").isValid()) {
         if (event->type() == QEvent::Enter) {
             const QString text = watched->property("invTip").toString();
+
+            m_tip->setMaximumWidth(300);
             m_tip->setText(text);
             m_tip->adjustSize();
 
             // 气泡放在条目右侧，避免盖住列表
-            QLabel *row = qobject_cast<QLabel *>(watched);
+            QWidget *row = qobject_cast<QWidget *>(watched);
             if (row) {
                 const QPoint gp = row->mapToGlobal(QPoint(0, 0));
                 const QWidget *par = parentWidget();

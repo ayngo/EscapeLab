@@ -176,6 +176,9 @@ void GameManager::startGame()
             m_pageIndex[SceneId::Classroom]
             );
         first->onEntered();
+
+        // 成员 C：首次开局弹出开局引导（内部自带一次性标志，重开不再弹）
+        first->showOpeningGuide();
     }
 }
 

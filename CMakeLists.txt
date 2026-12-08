@@ -23,12 +23,15 @@ set(HEADERS
     include/core/MapData.h
     include/core/EndingJudge.h
     include/core/TileArt.h
+    include/core/ItemArt.h
+    include/core/HintAdvisor.h
 
     include/ui/MainWindow.h
     include/ui/InventoryPanel.h
     include/ui/ToastTip.h
     include/ui/PasswordPanel.h
     include/ui/EndingPanel.h
+    include/ui/GuideOverlay.h
 
     include/scenes/StartScene.h
     include/scenes/MapScene.h
@@ -55,12 +58,15 @@ set(SOURCES
     src/core/MapData.cpp
     src/core/EndingJudge.cpp
     src/core/TileArt.cpp
+    src/core/ItemArt.cpp
+    src/core/HintAdvisor.cpp
 
     src/ui/MainWindow.cpp
     src/ui/InventoryPanel.cpp
     src/ui/ToastTip.cpp
     src/ui/PasswordPanel.cpp
     src/ui/EndingPanel.cpp
+    src/ui/GuideOverlay.cpp
 
     src/scenes/StartScene.cpp
     src/scenes/MapScene.cpp
