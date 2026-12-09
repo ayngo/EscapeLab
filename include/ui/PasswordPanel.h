@@ -34,12 +34,19 @@ private:
     QLineEdit *m_edit;
     QPushButton *m_ok;
     QPushButton *m_cancel;
+    QPushButton *m_hintBtn;   // 「给点提示」：逐步放出方向，不直接报答案
+    QLabel *m_clue;           // 常驻的一句谜面式提醒
     QLabel *m_hint;
 
-    /** 本次打开后输错的次数：错 3 次就给一句方向性提示（成员 C）。 */
+    /** 本次打开后输错的次数：错几次就自动放宽提示（成员 C）。 */
     int m_wrongCount = 0;
 
+    /** 已经放出的提示级数 0..3，和 m_wrongCount 取较大者。 */
+    int m_hintLevel = 0;
+
     void onSubmit();
+    void revealNextHint();
+    void applyHintLevel(int level);
 };
 
 #endif // PASSWORDPANEL_H

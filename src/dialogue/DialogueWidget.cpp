@@ -76,6 +76,10 @@ DialogueWidget::DialogueWidget(QWidget *parent)
         );
 
     m_affinity = new QLabel("好感度：30 / 100", this);
+    m_affinity->setToolTip(
+        QStringLiteral("好感度达到 60 / 80 会解锁隐藏对话与线索；\n"
+                       "不同回答会影响好感度，也会影响结局。")
+        );
 
     m_textButton = new QPushButton(this);
     m_textButton->setMinimumHeight(65);

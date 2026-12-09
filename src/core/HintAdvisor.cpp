@@ -4,7 +4,64 @@
 #include "core/GameState.h"
 #include "core/MapData.h"
 
+#include <QRandomGenerator>
+
 namespace HintAdvisor {
+
+QString objective(const QString &sceneId)
+{
+    Q_UNUSED(sceneId)
+
+    GameState *state = GameState::instance();
+
+    if (!state->hasItem(QStringLiteral("key_classroom")))
+        return QStringLiteral("找到教室里的门禁卡，从右侧门离开");
+
+    if (!state->hasFlag(QStringLiteral("pig_fed"))) {
+        if (!state->hasItem(QStringLiteral("cookie")))
+            return QStringLiteral("去走廊捡起饼干，喂给那头饿猪");
+        return QStringLiteral("把饼干喂给走廊的猪（靠近按 F）");
+    }
+
+    if (!state->hasItem(QStringLiteral("lab_password_note"))
+        && !state->systemRepaired()) {
+        return QStringLiteral("进计算机实验室找密码纸条（按 R 查看）");
+    }
+
+    if (!state->systemRepaired())
+        return QStringLiteral("用出口房间右上方的终端修复系统（按 E）");
+
+    if (!state->hasAllClues()) {
+        return QStringLiteral("离更完整的结局还差线索（%1 / %2）")
+            .arg(state->clueCount())
+            .arg(state->totalClues());
+    }
+
+    return QStringLiteral("走到出口房间中央的空地，结束今晚");
+}
+
+QString sceneIntro(const QString &sceneId)
+{
+    if (sceneId == SceneId::Hallway) {
+        return QStringLiteral(
+            "走廊——地上的东西走近就会自动捡起；"
+            "那头猪饿得直哼哼，手里有饼干就按 F 喂它。");
+    }
+
+    if (sceneId == SceneId::Lab) {
+        return QStringLiteral(
+            "计算机实验室——密码纸条会自动捡起，按 R 能读上面的代码，"
+            "管理员密码就藏在循环里。");
+    }
+
+    if (sceneId == SceneId::Exit) {
+        return QStringLiteral(
+            "实验楼出口——右上方那台终端是修复系统的关键，走近按 E；"
+            "修好后走到房间中央的空地，这一晚就结束了。");
+    }
+
+    return QString();
+}
 
 QString nextStep(const QString &sceneId)
 {
@@ -63,7 +120,19 @@ QString nextStep(const QString &sceneId)
 
 QString stuckMessage(const QString &sceneId)
 {
-    return QStringLiteral("卡住了？试试这样——\n%1").arg(nextStep(sceneId));
+    // 换几种说法轮流出现，别让求助提示每次都一模一样
+    static const QStringList prefixes = {
+        QStringLiteral("卡住了？试试这样——"),
+        QStringLiteral("给你一个方向——"),
+        QStringLiteral("别急，下一步在这里——"),
+        QStringLiteral("换个思路看看——")
+    };
+
+    const int index = QRandomGenerator::global()->bounded(prefixes.size());
+
+    return QStringLiteral("%1\n%2")
+        .arg(prefixes.at(index))
+        .arg(nextStep(sceneId));
 }
 
 QStringList missingConditions()

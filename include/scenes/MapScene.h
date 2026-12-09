@@ -116,9 +116,12 @@ private:
     void computeEdgeMasks();
 
     QList<QRectF> solidRects() const;
-    void updateNpcProximity();
+    void updateProximityHints();
     void tryInteract();
     void autoPickup();
+
+    /** 根据 GameState 重算顶部「当前目标」，文本变化时闪一下高亮。 */
+    void refreshObjective();
 
     /**
      * @brief 检查某扇门能否通行（成员 C 的门禁判定）。
@@ -212,6 +215,19 @@ private:
     QPointF m_lastIdlePos;
     qreal m_idleSeconds = 0.0;
     int m_hintShown = 0;
+
+    // —— 界面提示层（UI 优化）——
+    // 顶部常驻目标文案：进度一变就换一句，玩家不用按 H 也知道下一步
+    QString m_objectiveText;
+    // 目标文案刚变化时的高亮进度：1 -> 0 渐隐，让更新被注意到又不刺眼
+    qreal m_objectiveGlow = 0.0;
+
+    // 每张地图本次运行只弹一次进场景介绍（教室交给开局引导）
+    QSet<QString> m_introShown;
+
+    // 靠近猪/终端时的情境提示只弹一次，离开范围后复位
+    bool m_pigHintShown = false;
+    bool m_terminalHintShown = false;
 };
 
 #endif

@@ -32,6 +32,9 @@ public:
     /** 把道具 id 翻译成中文名称，未知 id 原样显示。 */
     static QString itemName(const QString &itemId);
 
+    /** 捡到道具时那句"怎么用"的短语；无特殊用法时返回空串。 */
+    static QString pickupTip(const QString &itemId);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -42,6 +45,7 @@ private:
     QLabel *m_title;     // 列表标题（显示件数）
     QWidget *m_listBox;  // 列表项容器（每行一个可悬停条目）
     QLabel *m_tip;       // 悬停时显示用途/用法的提示气泡
+    QLabel *m_footer;    // 底部一句"现在能拿它做什么"的动态提示
     bool m_open = false;
 
     void updatePopupGeometry();

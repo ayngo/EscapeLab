@@ -1,9 +1,11 @@
 #ifndef STARTSCENE_H
 #define STARTSCENE_H
 
+#include <QStringList>
 #include <QWidget>
 
 class QPushButton;
+class QTimer;
 
 /**
  * @brief 游戏开始界面。
@@ -32,6 +34,11 @@ private:
     QPushButton *m_startBtn;
     QPushButton *m_helpBtn;
     QPushButton *m_exitBtn;
+
+    // 底部轮播的小贴士：不动声色地把关键玩法先告诉玩家
+    QStringList m_tips;
+    QTimer *m_tipTimer;
+    int m_tipIndex = 0;
 };
 
 #endif // STARTSCENE_H

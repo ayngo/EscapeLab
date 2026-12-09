@@ -70,9 +70,10 @@ MapScene::MapScene(const MapConfig &config, QWidget *parent)
     m_inventoryPanel->raise();
     m_inventoryPanel->setGeometry(12, 12, 44, 44);
 
-    // 屏幕中央临时提示条（开门失败等反馈）
+    // 屏幕下方临时提示条（开门失败等反馈）：统一贴在画面底部
     m_toast = new ToastTip(viewport());
     m_toast->setParent(viewport());
+    m_toast->anchorBottom(78);
 
     // 系统修复密码面板（成员 C）
     m_passwordPanel = new PasswordPanel(viewport());
@@ -109,6 +110,28 @@ MapScene::MapScene(const MapConfig &config, QWidget *parent)
     });
 
     m_lastIdlePos = QPointF(0, 0);
+
+    // 进度一变，顶部目标就跟着换：拾取道具、拿到线索、修复系统都会触发
+    connect(GameState::instance(), &GameState::itemChanged,
+            this, &MapScene::refreshObjective);
+    connect(GameState::instance(), &GameState::clueChanged,
+            this, [this](int) { refreshObjective(); });
+
+    refreshObjective();
+}
+
+// 顶部常驻目标：只读 GameState，换文案时点亮一下再渐隐
+void MapScene::refreshObjective()
+{
+    const QString text = HintAdvisor::objective(m_config.id);
+
+    if (text == m_objectiveText)
+        return;
+
+    // 首次构造时直接落定，不闪；之后的变化才高亮，提示玩家目标更新了
+    m_objectiveGlow = m_objectiveText.isEmpty() ? 0.0 : 1.0;
+    m_objectiveText = text;
+    viewport()->update();
 }
 
 QString MapScene::sceneId() const
@@ -324,6 +347,33 @@ void MapScene::onEntered()
 
     // 切到本页后把焦点收回本视图，保证方向键能落到这里
     setFocus();
+
+    // 顺路刷新一下目标：可能刚在别的场景捡到东西/推进了进度
+    refreshObjective();
+
+    // 每张地图本次运行只介绍一次，教室那部分交给开局引导
+    if (m_config.id != SceneId::Classroom
+        && !m_introShown.contains(m_config.id)) {
+
+        const QString intro = HintAdvisor::sceneIntro(m_config.id);
+
+        if (!intro.isEmpty()) {
+            m_introShown.insert(m_config.id);
+
+            // 等淡入结束再弹，别和切场景的黑屏叠在一起
+            QTimer::singleShot(800, this, [this, intro]() {
+                if (!m_activePage || !m_toast)
+                    return;
+                if (m_guide && m_guide->isVisible())
+                    return;
+                if (m_dialogueActive || m_passwordOpen)
+                    return;
+                if (m_endingPanel && m_endingPanel->isVisible())
+                    return;
+                m_toast->showHint(intro, 7000);
+            });
+        }
+    }
 }
 
 // 传送门离开本场景时调用（成员 C）：标记为非显示页
@@ -408,7 +458,14 @@ void MapScene::resetForRestart()
     m_idleSeconds = 0.0;
     m_hintShown = 0;
 
+    // 情境提示也允许重开后再次出现
+    m_pigHintShown = false;
+    m_terminalHintShown = false;
+
     placePlayer('P');
+
+    // 重开后进度归零，把顶部目标换回第一步
+    refreshObjective();
 }
 
 // 绑定对话框
@@ -574,6 +631,12 @@ void MapScene::loop()
         viewport()->update();
     }
 
+    // 目标文案刚变化时的高亮慢慢退掉
+    if (m_objectiveGlow > 0.0) {
+        m_objectiveGlow = qMax(0.0, m_objectiveGlow - dt * 0.8);
+        viewport()->update();
+    }
+
     int hx = 0;
     int hy = 0;
 
@@ -624,7 +687,7 @@ void MapScene::loop()
             if (m_idleSeconds > need) {
                 m_idleSeconds = 0.0;
                 ++m_hintShown;
-                m_toast->showMessage(
+                m_toast->showHint(
                     HintAdvisor::stuckMessage(m_config.id),
                     7000
                     );
@@ -662,7 +725,7 @@ void MapScene::loop()
     }
 
     autoPickup();
-    updateNpcProximity();
+    updateProximityHints();
 
     // 第四阶段：出口场景踩到终点 S 才判定结局（方案 A）
     tryExitEnding();
@@ -690,9 +753,16 @@ bool MapScene::tryDoor(Portal *portal)
     return false;
 }
 
-void MapScene::updateNpcProximity()
+// 走近可交互对象时的提示：NPC 浮 E 气泡；猪/终端第一次靠近时补一句怎么做
+void MapScene::updateProximityHints()
 {
+    if (!m_player)
+        return;
+
     const QRectF pr = m_player->collisionRect();
+    const qreal ts = MapData::tileSize();
+
+    Npc *nearPig = nullptr;
 
     for (Npc *npc : m_npcs) {
         const qreal distance = QLineF(
@@ -700,9 +770,48 @@ void MapScene::updateNpcProximity()
                                    npc->sceneBoundingRect().center()
                                    ).length();
 
-        npc->setHintVisible(
-            distance < MapData::tileSize() * 1.6
+        npc->setHintVisible(distance < ts * 1.6);
+
+        if (npc->npcId() == GameState::PIG && distance < ts * 1.8)
+            nearPig = npc;
+    }
+
+    // 手里有饼干、还没喂过，靠近猪时提示一次按 F；离开后复位，下次再来还会提醒
+    const bool pigReady =
+        nearPig != nullptr
+        && !GameState::instance()->hasFlag(QStringLiteral("pig_fed"))
+        && GameState::instance()->hasItem(QStringLiteral("cookie"));
+
+    if (pigReady && !m_pigHintShown) {
+        m_pigHintShown = true;
+        m_toast->showHint(
+            QStringLiteral("猪盯着你手里的饼干——按 F 投喂它"),
+            5000
             );
+    } else if (!pigReady) {
+        m_pigHintShown = false;
+    }
+
+    // 终端：走近浮 E，第一次靠近且系统未修复时说明用途
+    if (m_terminal) {
+        const bool usable = !GameState::instance()->systemRepaired();
+        const qreal td = QLineF(
+                             pr.center(),
+                             m_terminal->logicalRect().center()
+                             ).length();
+        const bool near = td < ts * 1.6;
+
+        m_terminal->setHintVisible(near && usable);
+
+        if (near && usable && !m_terminalHintShown) {
+            m_terminalHintShown = true;
+            m_toast->showHint(
+                QStringLiteral("这台终端能修复系统——按 E 输入管理员密码"),
+                6000
+                );
+        } else if (!near || !usable) {
+            m_terminalHintShown = false;
+        }
     }
 }
 
@@ -768,6 +877,9 @@ void MapScene::onSystemRepaired()
     // 进度推进，卡关计时清零
     m_idleSeconds = 0.0;
     m_hintShown = 0;
+
+    // 修复完成没有专门的信号，这里手动把顶部目标推进到下一阶段
+    refreshObjective();
 
     // 成员 C：密码输入正确后直接判定并弹出结局面板，错误密码不弹
     if (!m_endingShown) {
@@ -900,7 +1012,7 @@ void MapScene::tryHint()
     if (!m_toast)
         return;
 
-    m_toast->showMessage(
+    m_toast->showHint(
         HintAdvisor::stuckMessage(m_config.id),
         8000
         );
@@ -965,12 +1077,18 @@ void MapScene::autoPickup(){
         if (d < MapData::tileSize() * 1.6) {
             GameState::instance()->addItem(item->itemId());
 
-            // 捡到东西时给一条即时反馈，玩家不用去翻背包才知道拿到了什么
+            // 捡到东西时给一条即时反馈 + 一句怎么用，玩家不用去翻背包才知道
             if (m_toast) {
+                const QString name =
+                    InventoryPanel::itemName(item->itemId());
+                const QString usage =
+                    InventoryPanel::pickupTip(item->itemId());
+
                 m_toast->showMessage(
-                    QStringLiteral("捡到：%1")
-                        .arg(InventoryPanel::itemName(item->itemId())),
-                    2200
+                    usage.isEmpty()
+                        ? QStringLiteral("捡到：%1").arg(name)
+                        : QStringLiteral("捡到：%1 · %2").arg(name, usage),
+                    usage.isEmpty() ? 2400 : 3600
                     );
             }
 
@@ -1062,6 +1180,9 @@ void MapScene::drawForeground(QPainter *painter, const QRectF &rect)
     const QRectF sr = m_scene->sceneRect();
     const QRectF vr = rect;
 
+    // 顶部场景名胶囊
+    QRectF namePill;
+
     if (vr.intersects(QRectF(sr.left(), sr.top(), sr.width(), 52))) {
         const QString name = m_config.displayName.isEmpty()
                                  ? QStringLiteral("实验楼")
@@ -1080,15 +1201,15 @@ void MapScene::drawForeground(QPainter *painter, const QRectF &rect)
         const qreal h = fm.height() + 12.0;
 
         // 顶部居中：左上角被背包按钮占了，放中间不会被遮
-        const QRectF pill(sr.center().x() - w / 2.0, sr.top() + 12, w, h);
+        namePill = QRectF(sr.center().x() - w / 2.0, sr.top() + 12, w, h);
 
         painter->setPen(Qt::NoPen);
         painter->setBrush(QColor(12, 18, 30, 190));
-        painter->drawRoundedRect(pill, h / 2.0, h / 2.0);
+        painter->drawRoundedRect(namePill, h / 2.0, h / 2.0);
 
         painter->setBrush(QColor(96, 210, 190));
         painter->drawEllipse(
-            QPointF(pill.left() + padH + dot / 2.0, pill.center().y()),
+            QPointF(namePill.left() + padH + dot / 2.0, namePill.center().y()),
             dot / 2.0,
             dot / 2.0
             );
@@ -1096,14 +1217,80 @@ void MapScene::drawForeground(QPainter *painter, const QRectF &rect)
         painter->setPen(QColor(226, 238, 246));
         painter->drawText(
             QRectF(
-                pill.left() + padH + dot + 8.0,
-                pill.top(),
+                namePill.left() + padH + dot + 8.0,
+                namePill.top(),
                 textW + 2.0,
                 h
                 ),
             Qt::AlignLeft | Qt::AlignVCenter,
             name
             );
+    }
+
+    // 常驻「当前目标」：放在画面左下角；刚更新时金色亮一下再褪回灰蓝
+    if (!m_objectiveText.isEmpty()) {
+        QFont f = painter->font();
+        f.setPixelSize(13);
+        f.setBold(false);
+        painter->setFont(f);
+
+        const QFontMetricsF fm(f);
+        const QString text = QStringLiteral("目标 · %1").arg(m_objectiveText);
+        const qreal maxW = qMax<qreal>(260.0, sr.width() - 230.0);
+        const QString shown =
+            fm.elidedText(text, Qt::ElideRight, maxW);
+        const qreal padH = 12.0;
+        const qreal w = fm.horizontalAdvance(shown) + padH * 2.0;
+        const qreal h = fm.height() + 10.0;
+
+        const QRectF pill(
+            sr.left() + 14.0,
+            sr.bottom() - h - 12.0,
+            w,
+            h
+            );
+
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(12, 18, 30, 165));
+        painter->drawRoundedRect(pill, h / 2.0, h / 2.0);
+
+        painter->setPen(m_objectiveGlow > 0.0
+                            ? QColor(245, 213, 138)
+                            : QColor(169, 187, 204, 225));
+        painter->drawText(pill.adjusted(padH, 0.0, -padH, 0.0),
+                          Qt::AlignLeft | Qt::AlignVCenter,
+                          shown);
+    }
+
+    // 右下角常驻一个很轻的求助角标，让新玩家随时知道按 H 能问路
+    if (!m_dialogueActive
+        && !m_passwordOpen
+        && !(m_guide && m_guide->isVisible())
+        && !(m_endingPanel && m_endingPanel->isVisible())
+        && vr.intersects(QRectF(sr.left(), sr.bottom() - 48.0,
+                                sr.width(), 48.0))) {
+
+        QFont f = painter->font();
+        f.setPixelSize(11);
+        f.setBold(false);
+        painter->setFont(f);
+
+        const QFontMetricsF fm(f);
+        const QString text = QStringLiteral("H  卡关求助");
+        const qreal w = fm.horizontalAdvance(text) + 22.0;
+        const qreal h = fm.height() + 9.0;
+        const QRectF chip(
+            sr.right() - w - 14.0,
+            sr.bottom() - h - 12.0,
+            w,
+            h
+            );
+
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(12, 18, 30, 150));
+        painter->drawRoundedRect(chip, h / 2.0, h / 2.0);
+        painter->setPen(QColor(145, 169, 200, 200));
+        painter->drawText(chip, Qt::AlignCenter, text);
     }
 
     // 切场景淡入：从全黑渐显，避免画面硬切
@@ -1137,11 +1324,7 @@ void MapScene::resizeEvent(QResizeEvent *event)
         m_inventoryPanel->setGeometry(12, 12, 44, 44);
     }
 
-    if (m_toast) {
-        // 顶部水平居中，距顶 60px
-        const int x = (viewport()->width() - m_toast->width()) / 2;
-        m_toast->move(qMax(0, x), 60);
-    }
+    // ToastTip 自己贴底居中，这里不再手动摆位置
 
     if (m_passwordPanel) {
         const int x = (viewport()->width() - m_passwordPanel->width()) / 2;

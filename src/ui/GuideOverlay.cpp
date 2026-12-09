@@ -122,10 +122,11 @@ GuideOverlay::GuideOverlay(QWidget *parent)
 
     connect(m_skip, &QPushButton::clicked, this, &GuideOverlay::closeGuide);
 
-    // ---- 三页文案 ----
+    // ---- 四页文案：剧情目标 -> 键位 -> 探索要点 -> 卡关救济 ----
     m_titles << QStringLiteral("你醒了，灯已经熄了")
              << QStringLiteral("先记住这几个键")
-             << QStringLiteral("出门之前");
+             << QStringLiteral("出门之前")
+             << QStringLiteral("卡住了也没关系");
 
     m_bodies << QStringLiteral(
                     "23:47，你留在实训教室赶项目，回过神时整栋楼已经被自动锁闭。\n"
@@ -145,10 +146,17 @@ GuideOverlay::GuideOverlay(QWidget *parent)
 
              << QStringLiteral(
                     "· 地上的道具走近会自动捡起；\n"
-                    "· 顶部中央的胶囊标签是当前房间名；\n"
+                    "· 顶部中央的胶囊标签是当前房间名，下面一行是当前目标；\n"
                     "· 走廊最下方那扇门通往出口，出口右上方那台电脑是修复终端；\n"
                     "· 结局共有 4 种，取决于你修好系统时和三个伙伴的关系，\n"
-                    "  以及你找到了多少秘密。\n\n"
+                    "  以及你找到了多少秘密。")
+
+             << QStringLiteral(
+                    "· 站在原地 20 秒左右，系统会主动递上一句提醒；\n"
+                    "· 任何时候按 H，都能问一句「下一步该做什么」；\n"
+                    "· 背包里悬停某个道具，能看到它现在怎么用；\n"
+                    "· 密码输错几次后，终端会一步一步放宽提示；\n"
+                    "· 走到出口中央的空地时，结局就已经定了。\n\n"
                     "准备好了就出发吧。");
 
     hide();

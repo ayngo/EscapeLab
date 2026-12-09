@@ -6,6 +6,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 StartScene::StartScene(QWidget *parent)
@@ -36,9 +37,33 @@ StartScene::StartScene(QWidget *parent)
     connect(m_helpBtn, &QPushButton::clicked, this, &StartScene::showHelp);
     connect(m_exitBtn, &QPushButton::clicked, qApp, &QApplication::quit);
 
+    // 按钮上也留一句轻提示，鼠标停上去就能确认
+    m_startBtn->setToolTip(QStringLiteral("回车也可以开始（首次开局会先看一段引导）"));
+    m_helpBtn->setToolTip(QStringLiteral("完整按键、玩法与结局提示"));
+    m_exitBtn->setToolTip(QStringLiteral("退出游戏"));
+
     // 回车/空格直接开始，避免玩家在开始界面卡住
     m_startBtn->setDefault(true);
     m_startBtn->setFocus();
+
+    // —— 底部轮播小贴士：先教最容易被忽略的几件事 ——
+    m_tips = {
+        QStringLiteral("地上的道具走近就会自动捡起，不用按任何键。"),
+        QStringLiteral("和 NPC 聊天时，不同回答会改变好感度，也会影响结局。"),
+        QStringLiteral("捡到密码纸条后按 R 查看代码，管理员密码就藏在循环里。"),
+        QStringLiteral("卡住了？按 H 随时向系统要一句提示，站着不动也会自动提醒。"),
+        QStringLiteral("左上角的背包按 Tab 打开，悬停道具能看到它现在怎么用。")
+    };
+
+    m_tipTimer = new QTimer(this);
+    m_tipTimer->setInterval(5200);
+    connect(m_tipTimer, &QTimer::timeout, this, [this]() {
+        if (m_tips.isEmpty())
+            return;
+        m_tipIndex = (m_tipIndex + 1) % m_tips.size();
+        update();
+    });
+    m_tipTimer->start();
 }
 
 void StartScene::paintEvent(QPaintEvent *event)
@@ -97,9 +122,32 @@ void StartScene::paintEvent(QPaintEvent *event)
     p.drawText(QRect(0, titleTop + 116, width(), 28), Qt::AlignCenter,
                QStringLiteral("深夜，你被困在综合实验楼里——找到出路，或者找到真相。"));
 
+    // 底部轮播小贴士：在操作条上方，隔一会儿换一条
+    if (!m_tips.isEmpty()) {
+        QFont tipFont = p.font();
+        tipFont.setPointSize(10);
+        p.setFont(tipFont);
+
+        const QString prefix = QStringLiteral("小贴士  ");
+        const QString body = m_tips.at(m_tipIndex);
+
+        const QFontMetricsF fm(tipFont);
+        const qreal pw = fm.horizontalAdvance(prefix);
+        const qreal bw = fm.horizontalAdvance(body);
+        const qreal x = (width() - pw - bw) / 2.0;
+        const qreal y = height() - 104;
+
+        p.setPen(QColor(245, 213, 138, 220));
+        p.drawText(QRectF(x, y, pw, 24),
+                   Qt::AlignLeft | Qt::AlignVCenter, prefix);
+        p.setPen(QColor(196, 212, 236, 225));
+        p.drawText(QRectF(x + pw, y, bw, 24),
+                   Qt::AlignLeft | Qt::AlignVCenter, body);
+    }
+
     // 底部操作提示条
     const QString hint = QStringLiteral(
-        "WASD / 方向键  移动      E  互动      Enter  开始游戏");
+        "WASD／方向键 移动 · E 互动 · F 投喂 · R 查看 · Tab 背包 · H 提示 · Enter 开始");
     QFont hintFont = p.font();
     hintFont.setPointSize(10);
     p.setFont(hintFont);
@@ -124,12 +172,22 @@ void StartScene::resizeEvent(QResizeEvent *event)
 void StartScene::showHelp() const
 {
     QMessageBox box;
-    box.setWindowTitle(QStringLiteral("操作说明"));
+    box.setWindowTitle(QStringLiteral("操作与玩法提示"));
     box.setText(QStringLiteral(
-        "移动：W A S D 或 方向键\n"
-        "交互：靠近 NPC 后按 E 键\n"
-        "目标：探索房间、收集道具、破解谜题，修复系统并逃离实验楼。\n"
-        "绿色门洞可通往其他房间。"));
+        "【操作】\n"
+        "W A S D / 方向键    移动\n"
+        "E                  和 NPC 对话、使用终端\n"
+        "F                  靠近走廊的猪时投喂饼干\n"
+        "R                  查看背包里的纸条 / 记录\n"
+        "Tab                开合左上角背包，悬停道具看用途\n"
+        "H                  卡住了？向系统要一句提示\n\n"
+        "【目标】\n"
+        "找到门禁卡离开教室 → 探索走廊与实验室 → 到出口修复验收程序。\n"
+        "绿色门洞通往其他房间，地上的道具走近会自动捡起。\n\n"
+        "【小技巧】\n"
+        "· 地图顶部会一直显示当前目标，进度变了它也会变；\n"
+        "· 和伙伴多聊几轮、把饼干喂给猪，能拿到隐藏线索；\n"
+        "· 结局共有 4 种，取决于你修好系统时的关系与发现的秘密。"));
     box.setIcon(QMessageBox::Information);
     box.exec();
 }

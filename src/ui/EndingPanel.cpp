@@ -75,6 +75,10 @@ EndingPanel::EndingPanel(QWidget *parent)
     cardLayout->addWidget(m_extra);
 
     m_restart = new QPushButton(QStringLiteral("重新开始"), m_card);
+    m_restart->setCursor(Qt::PointingHandCursor);
+    m_restart->setToolTip(
+        QStringLiteral("从头再玩一次：换一些回答，看看另外几种结局")
+        );
     cardLayout->addWidget(m_restart, 0, Qt::AlignCenter);
 
     connect(m_restart, &QPushButton::clicked,
@@ -87,11 +91,19 @@ void EndingPanel::showEnding(EndingJudge::EndingType type,
     m_title->setText(EndingJudge::title(type, specialNpcs));
     m_desc->setText(EndingJudge::description(type, specialNpcs));
 
-    // 成员 C：非 TRUE 结局时，把"还差什么"列出来，玩家知道下次怎么玩
+    // 成员 C：结局复盘提示。TRUE 给"再玩一次"的方向，
+    // 其它结局列出"还差什么"，玩家知道下次怎么玩。
     const QStringList gaps = HintAdvisor::missingConditions();
 
-    if (type != EndingJudge::TRUE && !gaps.isEmpty()) {
-        QString text = QStringLiteral("这一次还差：");
+    if (type == EndingJudge::TRUE) {
+        m_extra->setText(QStringLiteral(
+            "这是最好的结局。\n"
+            "想看看别的走向？重新开始，试着偏向某一位伙伴，"
+            "会解锁只属于他们的 SPECIAL 结局。"));
+        m_extra->show();
+    } else if (!gaps.isEmpty()) {
+        QString text = QStringLiteral("本作共 4 种结局。\n下一次可以这样补全：");
+
         for (const QString &gap : gaps)
             text += QStringLiteral("\n· ") + gap;
 

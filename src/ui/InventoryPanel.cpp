@@ -92,8 +92,10 @@ InventoryPanel::InventoryPanel(QWidget *parent)
     boxLayout->setSpacing(2);
     popupLayout->addWidget(m_listBox);
 
-    auto *footer = new QLabel(QStringLiteral("Tab 关闭 · 悬停查看用途"), m_popup);
+    auto *footer = new QLabel(m_popup);
+    footer->setWordWrap(true);
     footer->setStyleSheet("font-size: 11px; color: #91A9C8;");
+    m_footer = footer;
     popupLayout->addWidget(footer);
 
     // —— 悬停提示气泡（默认隐藏）——
@@ -131,6 +133,20 @@ void InventoryPanel::refresh()
 
     // 角标数量
     m_title->setText(QStringLiteral("背包 · %1 件").arg(items.size()));
+
+    // 底部提示跟着当前道具走：直接告诉玩家"手上这个东西现在能干嘛"
+    if (m_footer) {
+        if (GameState::instance()->hasItem(QStringLiteral("lab_password_note")))
+            m_footer->setText(QStringLiteral("密码纸条：按 R 查看代码，再推管理员密码"));
+        else if (GameState::instance()->hasItem(QStringLiteral("cookie")))
+            m_footer->setText(QStringLiteral("饼干：靠近走廊的猪按 F 投喂"));
+        else if (GameState::instance()->hasItem(QStringLiteral("hidden_record")))
+            m_footer->setText(QStringLiteral("隐藏记录：按 R 阅读上面的内容"));
+        else if (GameState::instance()->hasItem(QStringLiteral("key_classroom")))
+            m_footer->setText(QStringLiteral("门禁卡：走到教室右侧门洞会自动开门"));
+        else
+            m_footer->setText(QStringLiteral("Tab 关闭 · 悬停道具看用途"));
+    }
 
     // 清空旧条目
     QLayoutItem *child;
@@ -266,6 +282,23 @@ QString InventoryPanel::itemName(const QString &itemId)
         return QStringLiteral("隐藏记录");
 
     return itemId;
+}
+
+QString InventoryPanel::pickupTip(const QString &itemId)
+{
+    if (itemId == QStringLiteral("key_classroom"))
+        return QStringLiteral("走到教室右侧的绿色门洞，门会自动打开");
+
+    if (itemId == QStringLiteral("cookie"))
+        return QStringLiteral("靠近走廊的猪按 F 投喂");
+
+    if (itemId == QStringLiteral("lab_password_note"))
+        return QStringLiteral("按 R 查看上面的 for 循环代码");
+
+    if (itemId == QStringLiteral("hidden_record"))
+        return QStringLiteral("按 R 阅读记录内容");
+
+    return QString();
 }
 
 QString InventoryPanel::itemTip(const QString &itemId)
