@@ -137,13 +137,13 @@ void InventoryPanel::refresh()
     // 底部提示跟着当前道具走：直接告诉玩家"手上这个东西现在能干嘛"
     if (m_footer) {
         if (GameState::instance()->hasItem(QStringLiteral("lab_password_note")))
-            m_footer->setText(QStringLiteral("密码纸条：按 R 查看代码，再推管理员密码"));
+            m_footer->setText(QStringLiteral("密码纸条：按 R 读代码，答案要自己推"));
         else if (GameState::instance()->hasItem(QStringLiteral("cookie")))
-            m_footer->setText(QStringLiteral("饼干：靠近走廊的猪按 F 投喂"));
+            m_footer->setText(QStringLiteral("饼干：也许走廊里有人需要它"));
         else if (GameState::instance()->hasItem(QStringLiteral("hidden_record")))
-            m_footer->setText(QStringLiteral("隐藏记录：按 R 阅读上面的内容"));
+            m_footer->setText(QStringLiteral("隐藏记录：按 R 阅读"));
         else if (GameState::instance()->hasItem(QStringLiteral("key_classroom")))
-            m_footer->setText(QStringLiteral("门禁卡：走到教室右侧门洞会自动开门"));
+            m_footer->setText(QStringLiteral("门禁卡：带着它去教室的门口"));
         else
             m_footer->setText(QStringLiteral("Tab 关闭 · 悬停道具看用途"));
     }
@@ -287,16 +287,16 @@ QString InventoryPanel::itemName(const QString &itemId)
 QString InventoryPanel::pickupTip(const QString &itemId)
 {
     if (itemId == QStringLiteral("key_classroom"))
-        return QStringLiteral("走到教室右侧的绿色门洞，门会自动打开");
+        return QStringLiteral("带着它走到教室门口，门会自动打开");
 
     if (itemId == QStringLiteral("cookie"))
-        return QStringLiteral("靠近走廊的猪按 F 投喂");
+        return QStringLiteral("也许走廊里那位伙伴会需要它");
 
     if (itemId == QStringLiteral("lab_password_note"))
-        return QStringLiteral("按 R 查看上面的 for 循环代码");
+        return QStringLiteral("按 R 查看代码，密码的线索就在里面");
 
     if (itemId == QStringLiteral("hidden_record"))
-        return QStringLiteral("按 R 阅读记录内容");
+        return QStringLiteral("按 R 阅读记录");
 
     return QString();
 }
@@ -304,13 +304,13 @@ QString InventoryPanel::pickupTip(const QString &itemId)
 QString InventoryPanel::itemTip(const QString &itemId)
 {
     if (itemId == QStringLiteral("key_classroom"))
-        return QStringLiteral("门禁卡\n用途：打开实训教室通往走廊的门。\n用法：走到教室门口自动开门。");
+        return QStringLiteral("门禁卡\n用途：打开实训教室通往走廊的门。\n用法：带着它走到教室门口。");
 
     if (itemId == QStringLiteral("cookie"))
-        return QStringLiteral("饼干\n用途：喂给走廊的猪，换取隐藏线索。\n用法：靠近猪按 F 投喂。");
+        return QStringLiteral("饼干\n用途：也许能换来走廊里那位伙伴的消息。\n用法：靠近它时按 F。");
 
     if (itemId == QStringLiteral("lab_password_note"))
-        return QStringLiteral("密码纸条\n用途：写着一段验收程序的 for 循环源码。\n用法：按 R 查看纸条；结合豆包的提示，从循环里找出管理员密码，再到出口终端按 E 输入。");
+        return QStringLiteral("密码纸条\n用途：写着验收程序的一小段源码。\n用法：按 R 查看；管理员密码需要从代码逻辑里自己推。");
 
     if (itemId == QStringLiteral("hidden_record"))
         return QStringLiteral("隐藏记录\n用途：揭示实验楼封锁的真正原因。\n用法：按 R 查看内容。");

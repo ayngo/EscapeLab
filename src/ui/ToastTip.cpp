@@ -95,7 +95,8 @@ void ToastTip::showTone(const QString &text, int durationMs, bool hint)
 
     // 先按不限宽量一次自然宽度：短提示按内容自适应；
     // 长文本超过 maxW 才限宽自动换行，避免单行飘条顶出界面。
-    const int maxW = 520;
+    // 引导类提示通常更长，给更宽的版心，减少碎行。
+    const int maxW = hint ? 640 : 520;
     m_label->setMaximumWidth(QWIDGETSIZE_MAX);
     m_label->adjustSize();
     const int naturalW = m_label->sizeHint().width();

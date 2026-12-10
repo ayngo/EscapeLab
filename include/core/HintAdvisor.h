@@ -18,10 +18,11 @@
 namespace HintAdvisor
 {
     /**
-     * @brief 当前阶段的一句话目标（常驻显示在地图顶部场景名下方）。
+     * @brief 当前阶段的一句话目标（常驻显示在地图左下角）。
      *
      * 与 stuckMessage 的长提示不同，这里追求短、可扫读，
-     * 进度一变就换一句，让玩家随时知道"现在该干嘛"。
+     * 进度一变就换一句，让玩家随时知道"现在该干嘛"；
+     * 只给方向，不直接报出物品位置或谜底。
      */
     QString objective(const QString &sceneId);
 

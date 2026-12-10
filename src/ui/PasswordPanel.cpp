@@ -13,11 +13,11 @@ QString hintText(int level)
 {
     switch (level) {
     case 1:
-        return QStringLiteral("密码不在这台机器上——它在计算机实验室地上那张密码纸条里。");
+        return QStringLiteral("密码不在终端上。想一想，哪里见过和验收程序有关的文字？");
     case 2:
-        return QStringLiteral("纸条上是一段 for 循环：程序什么时候停下来，密码就是那个数。");
+        return QStringLiteral("纸条上的代码不是摆设：注意循环从哪里开始、在什么条件下结束。");
     case 3:
-        return QStringLiteral("看循环条件 i < ?，问号处的数字就是管理员密码。");
+        return QStringLiteral("别急着算循环体，答案藏在让循环停下来的那个边界里。");
     default:
         return QString();
     }
@@ -69,7 +69,7 @@ PasswordPanel::PasswordPanel(QWidget *parent)
 
     // 常驻一句谜面式线索：有方向但不报答案
     m_clue = new QLabel(
-        QStringLiteral("线索：密码是从验收程序里推出来的，不是随机乱码。"), this);
+        QStringLiteral("线索：密码不是随机数，它藏在验收程序的逻辑里。"), this);
     m_clue->setAlignment(Qt::AlignCenter);
     m_clue->setWordWrap(true);
     m_clue->setStyleSheet("color: #91A9C8; font-size: 12px;");
@@ -165,7 +165,7 @@ void PasswordPanel::onSubmit()
             applyHintLevel(autoLevel);
         } else {
             m_hint->setStyleSheet("color: #FF9A9A; font-size: 12px;");
-            m_hint->setText(QStringLiteral("密码错误，再想想纸条上的循环条件。"));
+            m_hint->setText(QStringLiteral("密码不对。再看一眼纸条上的循环条件。"));
         }
 
         m_edit->clear();

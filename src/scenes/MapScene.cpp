@@ -785,7 +785,7 @@ void MapScene::updateProximityHints()
     if (pigReady && !m_pigHintShown) {
         m_pigHintShown = true;
         m_toast->showHint(
-            QStringLiteral("猪盯着你手里的饼干——按 F 投喂它"),
+            QStringLiteral("它盯着你手里的饼干——按 F 交给它"),
             5000
             );
     } else if (!pigReady) {
@@ -806,7 +806,7 @@ void MapScene::updateProximityHints()
         if (near && usable && !m_terminalHintShown) {
             m_terminalHintShown = true;
             m_toast->showHint(
-                QStringLiteral("这台终端能修复系统——按 E 输入管理员密码"),
+                QStringLiteral("这台终端能恢复验收程序——按 E 看看"),
                 6000
                 );
         } else if (!near || !usable) {
