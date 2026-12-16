@@ -2,6 +2,7 @@
 
 #include <QFont>
 #include <QPainter>
+#include "core/TileArt.h"
 
 PickupItem::PickupItem(const QString &itemId, int gridCol, int gridRow,
                        int tileSize, QGraphicsItem *parent)
@@ -30,6 +31,19 @@ void PickupItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *option
 {
     Q_UNUSED(option)
     Q_UNUSED(widget)
+
+    const QPixmap icon = TileArt::get(
+        QStringLiteral(":/assets/inventory/%1.png").arg(m_itemId));
+    if (!icon.isNull()) {
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const QRectF target = rect().adjusted(3, 3, -3, -3);
+        const QSizeF fitted = QSizeF(icon.size()).scaled(target.size(), Qt::KeepAspectRatio);
+        const QRectF imageRect(target.center().x() - fitted.width() / 2,
+                               target.center().y() - fitted.height() / 2,
+                               fitted.width(), fitted.height());
+        painter->drawPixmap(imageRect, icon, QRectF(icon.rect()));
+        return;
+    }
 
     // 道具整体缩小一点，摆在格子中间，像地上的小物件
     const QRectF r = rect().adjusted(4, 12, -4, -12);

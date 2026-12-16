@@ -47,6 +47,7 @@ private:
     DialogueWidget *m_dialogueWidget = nullptr;
 
     MapScene *m_activeScene = nullptr;
+    QString m_activeNpcId;
 };
 
 #endif

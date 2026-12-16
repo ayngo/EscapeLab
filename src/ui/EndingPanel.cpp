@@ -1,4 +1,5 @@
 #include "ui/EndingPanel.h"
+#include "core/GameState.h"
 
 #include <QLabel>
 #include <QPushButton>
@@ -71,6 +72,7 @@ EndingPanel::EndingPanel(QWidget *parent)
 void EndingPanel::showEnding(EndingJudge::EndingType type,
                              const QStringList &specialNpcs)
 {
+    GameState::instance()->unlockAchievement(EndingJudge::achievementId(type));
     m_title->setText(EndingJudge::title(type, specialNpcs));
     m_desc->setText(EndingJudge::description(type, specialNpcs));
 

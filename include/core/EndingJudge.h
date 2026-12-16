@@ -49,6 +49,9 @@ public:
     /** 结局类型 -> 展示文案（占位，后续可按大纲润色）。 */
     static QString description(EndingType type, const QStringList &specialNpcs = QStringList());
 
+    /** 结局对应的成就 id。 */
+    static QString achievementId(EndingType type);
+
     /** NPC id -> 中文显示名（成员 C 本地映射，不改成员 B 的对话数据）。 */
     static QString npcDisplayName(const QString &npcId);
 

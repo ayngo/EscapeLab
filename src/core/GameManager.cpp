@@ -2,6 +2,7 @@
 #include "core/GameManager.h"
 
 #include "core/GameState.h"
+#include "core/AudioManager.h"
 #include "core/MapData.h"
 
 #include "scenes/StartScene.h"
@@ -124,10 +125,12 @@ GameManager::GameManager(QObject *parent)
         [this]() {
 
             if (m_activeScene) {
+                GameState::instance()->setFlag(QStringLiteral("talked_") + m_activeNpcId);
                 m_activeScene->setDialogueActive(false);
             }
 
             m_activeScene = nullptr;
+            m_activeNpcId.clear();
         }
         );
 
@@ -136,11 +139,14 @@ GameManager::GameManager(QObject *parent)
 
 void GameManager::show()
 {
+    AudioManager::instance()->playMusic(SceneId::Classroom);
     m_window->show();
 }
 
 void GameManager::startGame()
 {
+    AudioManager::instance()->playEffect(QStringLiteral("click"));
+    AudioManager::instance()->playMusic(SceneId::Classroom);
     GameState::instance()->reset();
 
     // 总共设置 6 条好感度隐藏线索
@@ -151,6 +157,7 @@ void GameManager::startGame()
     if (m_activeScene) {
         m_activeScene->setDialogueActive(false);
         m_activeScene = nullptr;
+        m_activeNpcId.clear();
     }
 
     // 清理可能残留的对话激活态（end 会同步发出 dialogueFinished）
@@ -194,6 +201,9 @@ void GameManager::onPortalRequested(
     if (!target)
         return;
 
+    AudioManager::instance()->playEffect(QStringLiteral("door"));
+    AudioManager::instance()->playMusic(targetScene);
+
     // 成员 C：所有场景 loop() 并行，切页前先把其它旧页标记为非显示页，
     // 让旧页 loop() 跳过传送门判定，避免旧页玩家仍压门被重复传送、
     // 造成两页之间来回闪。
@@ -226,6 +236,7 @@ void GameManager::onNpcInteract(const QString &npcId)
         return;
 
     m_activeScene = scene;
+    m_activeNpcId = npcId;
 
     // 将对话框挂载到当前地图
     scene->attachDialogueWidget(
@@ -238,5 +249,6 @@ void GameManager::onNpcInteract(const QString &npcId)
     if (!m_dialogueManager->start(npcId)) {
         scene->setDialogueActive(false);
         m_activeScene = nullptr;
+        m_activeNpcId.clear();
     }
 }

@@ -34,8 +34,8 @@ MapConfig MapData::map(const QString &sceneId)
             "#..TT....TT....TT......#",
             "#......................#",
             "#.....................bA",
-            "#......CC....CC........#",
-            "#......CC....CC........#",
+            "#......TT....TT........#",
+            "#......TT....TT........#",
             "#......................#",
             "#......................#",
             "#..TT....TT....TT......#",
@@ -44,7 +44,7 @@ MapConfig MapData::map(const QString &sceneId)
             "########################"
         };
         cfg.portalTargets['A'] = {SceneId::Hallway, 'a'};
-        cfg.npcSpawns = {{GameState::NAIWA, 0, 0, ":/assets/characters/naiwa_stand.jpg"}};
+        cfg.npcSpawns = {{GameState::NAIWA, 0, 0, ":/assets/characters/naiwa_sprite.png"}};
     }
     else if (sceneId == SceneId::Hallway) {
         cfg.id = SceneId::Hallway;
@@ -70,7 +70,7 @@ MapConfig MapData::map(const QString &sceneId)
         cfg.portalTargets['B'] = {SceneId::Classroom, 'b'};
         cfg.portalTargets['D'] = {SceneId::Lab, 'd'};
         cfg.portalTargets['E'] = {SceneId::Exit, 'e'};
-        cfg.npcSpawns = {{GameState::PIG, 0, 0, ":/assets/characters/pig_stand.jpg"}};
+        cfg.npcSpawns = {{GameState::PIG, 0, 0, ":/assets/characters/pig_sprite.png"}};
     }
     else if (sceneId == SceneId::Lab) {
         cfg.id = SceneId::Lab;
@@ -88,13 +88,13 @@ MapConfig MapData::map(const QString &sceneId)
             "#..CC..CC..CC..CC......#",
             "#..CC..CC..CC..CC......#",
             "#......................#",
-            "#..TT....TT....TT......#",
-            "#..TT....TT....TT......#",
+            "#..CC....CC....CC......#",
+            "#..CC....CC....CC......#",
             "#P.....................#",
             "########################"
         };
         cfg.portalTargets['H'] = {SceneId::Hallway, 'f'};
-        cfg.npcSpawns = {{GameState::DOUBAO, 0, 0, ":/assets/characters/doubao_full.jpg"}};
+        cfg.npcSpawns = {{GameState::DOUBAO, 0, 0, ":/assets/characters/doubao_sprite.png"}};
     }
     else if (sceneId == SceneId::Exit) {
         cfg.id = SceneId::Exit;

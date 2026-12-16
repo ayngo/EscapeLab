@@ -15,9 +15,10 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Multimedia)
 
 set(HEADERS
+    include/core/AudioManager.h
     include/core/GameState.h
     include/core/GameManager.h
     include/core/MapData.h
@@ -48,6 +49,7 @@ set(HEADERS
 )
 
 set(SOURCES
+    src/core/AudioManager.cpp
     src/main.cpp
 
     src/core/GameState.cpp
@@ -93,6 +95,7 @@ target_include_directories(EscapeLab PRIVATE
 
 target_link_libraries(EscapeLab PRIVATE
     Qt6::Widgets
+    Qt6::Multimedia
 )
 
 set_target_properties(EscapeLab PROPERTIES

@@ -26,9 +26,12 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private slots:
-    void showHelp() const;
+    void showIntro();
+    void showHelp();
 
 private:
+    void positionMenu();
+
     QPushButton *m_startBtn;
     QPushButton *m_helpBtn;
     QPushButton *m_exitBtn;

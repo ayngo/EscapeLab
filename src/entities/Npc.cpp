@@ -2,13 +2,18 @@
 
 #include <QPainter>
 
+namespace {
+constexpr int SpriteWidth = 56;
+constexpr int SpriteHeight = 60;
+}
+
 Npc::Npc(const QString &npcId, int gridCol, int gridRow, int tileSize,
          const QString &spritePath, QGraphicsItem *parent)
     : QGraphicsObject(parent),
       m_npcId(npcId)
 {
-    const int w = 36;
-    const int h = 38;
+    const int w = SpriteWidth;
+    const int h = SpriteHeight;
     const int ox = (tileSize - w) / 2;
     const int oy = tileSize - h;
     setPos(gridCol * tileSize + ox, gridRow * tileSize + oy);
@@ -40,7 +45,7 @@ void Npc::requestInteract()
 
 QRectF Npc::boundingRect() const
 {
-    return QRectF(0, 0, 36, 38);
+    return QRectF(0, 0, SpriteWidth, SpriteHeight);
 }
 
 void Npc::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
@@ -53,7 +58,8 @@ void Npc::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
 
     if (!m_sprite.isNull()) {
         painter->setRenderHint(QPainter::SmoothPixmapTransform);
-        painter->drawPixmap(r.toRect(), m_sprite);
+        painter->drawPixmap(QPointF((SpriteWidth - m_sprite.width()) / 2.0,
+                                    SpriteHeight - m_sprite.height()), m_sprite);
     } else {
         painter->setPen(Qt::NoPen);
         painter->setBrush(QColor(200, 120, 120));

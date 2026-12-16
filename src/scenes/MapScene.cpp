@@ -11,6 +11,7 @@
 #include "scenes/MapScene.h"
 
 #include "core/GameState.h"
+#include "core/AudioManager.h"
 #include "core/TileArt.h"
 #include "entities/Player.h"
 #include "entities/Portal.h"
@@ -66,7 +67,12 @@ MapScene::MapScene(const MapConfig &config, QWidget *parent)
     m_inventoryPanel->setParent(viewport());
     m_inventoryPanel->show();
     m_inventoryPanel->raise();
-    m_inventoryPanel->setGeometry(12, 12, 44, 44);
+    m_inventoryPanel->setGeometry(12, 12, 56, 222);
+    connect(m_inventoryPanel, &InventoryPanel::resetProgressRequested,
+            this, [this]() {
+                GameState::instance()->clearAchievements();
+                emit restartRequested();
+            });
 
     // 屏幕中央临时提示条（开门失败等反馈）
     m_toast = new ToastTip(viewport());
@@ -121,6 +127,7 @@ QString MapScene::npcIdFromChar(QChar ch)
 
 void MapScene::buildWorld()
 {
+    m_background.load(QStringLiteral(":/assets/backgrounds/game_%1.png").arg(m_config.id));
     const int ts = MapData::tileSize();
     const int rows = m_config.tiles.size();
     const int cols = m_config.tiles.first().size();
@@ -138,10 +145,14 @@ void MapScene::buildWorld()
                     col, row, ts, GameObject::typeFromChar(ch)
                     );
                 m_scene->addItem(obj);
+                // The illustrated perimeter supplies the wall artwork;
+                // invisible wall items still block movement.
+                if (ch == '#' && !m_background.isNull())
+                    obj->setOpacity(0.0);
             }
             else if (m_config.portalTargets.contains(ch)) {
                 auto *portal = new Portal(
-                    col, row, ts, ch, m_config.portalTargets[ch]
+                    col, row, ts, cols, rows, ch, m_config.portalTargets[ch]
                     );
 
                 m_portals.append(portal);
@@ -285,13 +296,13 @@ void MapScene::placePlayer(QChar spawnChar)
 
     QPoint cell = m_spawns.value(spawnChar, m_spawns.value('P'));
 
-    const qreal x = cell.x() * ts + (ts - 30) / 2.0;
-    const qreal y = cell.y() * ts + (ts - 34);
+    const qreal x = cell.x() * ts + (ts - 56) / 2.0;
+    const qreal y = cell.y() * ts + (ts - 60);
 
     m_player->setPos(x, y);
     m_player->setMovement(0, 0);
 
-    m_portalCooldown = 20;
+    m_portalCooldown = 8;
     m_fade = 1.0;
 
     setFocus();
@@ -565,8 +576,11 @@ void MapScene::loop()
     if (m_portalCooldown == 0) {
         const QRectF pr = m_player->collisionRect();
 
+        const int mapCols = m_config.tiles.first().size();
+        const int mapRows = m_config.tiles.size();
         for (Portal *portal : m_portals) {
-            if (pr.intersects(portal->sceneBoundingRect())) {
+            if (pr.intersects(portal->triggerRect())
+                && portal->acceptsMovement(vx, vy, mapCols, mapRows)) {
                 // 成员 C：门禁判定，不放行就不传送
                 if (!tryDoor(portal))
                     break;
@@ -604,6 +618,7 @@ bool MapScene::tryDoor(Portal *portal)
 
     // 没卡：拦住，弹一次提示，短冷却避免每帧重复弹
     if (m_doorHintCooldown == 0) {
+        AudioManager::instance()->playEffect(QStringLiteral("error"));
         m_toast->showMessage(QStringLiteral("门锁着，需要门禁卡"));
         m_doorHintCooldown = 90; // 约 1.5 秒
     }
@@ -663,8 +678,14 @@ void MapScene::tryInteract()
         }
     }
 
-    if (best)
+    if (best) {
+        AudioManager::instance()->playEffect(QStringLiteral("click"));
+        if (GameState::instance()->hasFlag(QStringLiteral("talked_") + best->npcId())) {
+            m_toast->showMessage(QStringLiteral("你已经与该 NPC 对话过哦"));
+            return;
+        }
         best->requestInteract();
+    }
 }
 
 void MapScene::tryTerminal()
@@ -681,6 +702,7 @@ void MapScene::tryTerminal()
 
 void MapScene::onSystemRepaired()
 {
+    AudioManager::instance()->playEffect(QStringLiteral("success"));
     GameState::instance()->setSystemRepaired(true);
     m_passwordPanel->hide();
     m_passwordOpen = false;
@@ -749,6 +771,7 @@ void MapScene::tryFeedPig()
 
     // 投喂成功：消耗饼干，打标记，记一条线索（具体线索内容后续与成员 B 对齐）
     GameState::instance()->removeItem(QStringLiteral("cookie"));
+    AudioManager::instance()->playEffect(QStringLiteral("pickup"));
     GameState::instance()->setFlag(QStringLiteral("pig_fed"));
     GameState::instance()->addClue(QStringLiteral("pig_clue"));
 
@@ -837,6 +860,8 @@ void MapScene::tryExitEnding()
 
     const EndingJudge::Result result = EndingJudge::judgeDetailed();
 
+    AudioManager::instance()->playEffect(QStringLiteral("ending"));
+
     // 弹结局面板并停住玩家操作
     m_pressedKeys.clear();
     if (m_player)
@@ -862,6 +887,7 @@ void MapScene::autoPickup(){
 
         if (d < MapData::tileSize() * 1.6) {
             GameState::instance()->addItem(item->itemId());
+            AudioManager::instance()->playEffect(QStringLiteral("pickup"));
             qDebug() << "自动捡到:" << item->itemId()
                      << "背包:" << GameState::instance()->inventory();
             m_items.removeAt(i);
@@ -881,6 +907,14 @@ void MapScene::drawBackground(QPainter *painter, const QRectF &rect)
     const QRectF sr = m_scene->sceneRect();
 
     painter->fillRect(rect, QColor(24, 28, 40));
+
+    if (!m_background.isNull()) {
+        painter->save();
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter->drawPixmap(sr, m_background, QRectF(m_background.rect()));
+        painter->restore();
+        return;
+    }
 
     const int c0 = qMax(
         0,
@@ -1018,7 +1052,7 @@ void MapScene::resizeEvent(QResizeEvent *event)
     }
 
     if (m_inventoryPanel) {
-        m_inventoryPanel->setGeometry(12, 12, 44, 44);
+        m_inventoryPanel->setGeometry(12, 12, 56, 222);
     }
 
     if (m_toast) {

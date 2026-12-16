@@ -15,17 +15,26 @@
 class Portal : public QGraphicsRectItem
 {
 public:
-    Portal(int gridCol, int gridRow, int tileSize, QChar doorChar,
+    Portal(int gridCol, int gridRow, int tileSize, int mapCols, int mapRows,
+           QChar doorChar,
            const PortalTarget &target, QGraphicsItem *parent = nullptr);
 
     QChar doorChar() const;
     QString targetScene() const;
     QChar spawnChar() const;
+    QRectF triggerRect() const;
+    bool acceptsMovement(qreal vx, qreal vy, int mapCols, int mapRows) const;
+    QRectF boundingRect() const override;
 
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
                QWidget *widget) override;
 
 private:
+    int m_gridCol;
+    int m_gridRow;
+    int m_tileSize;
+    int m_mapCols;
+    int m_mapRows;
     QChar m_doorChar;
     PortalTarget m_target;
 };

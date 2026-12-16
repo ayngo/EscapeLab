@@ -5,20 +5,35 @@
 #include <QPainter>
 #include <QtMath>
 
+namespace {
+constexpr int SpriteWidth = 56;
+constexpr int SpriteHeight = 60;
+}
+
 Player::Player(int tileSize, QGraphicsItem *parent)
     : QGraphicsObject(parent),
       m_tileSize(tileSize)
 {
+    setSprite(QPixmap(QStringLiteral(":/assets/characters/player_female_front.png")));
+    const QPixmap side(QStringLiteral(":/assets/characters/player_female_right.png"));
+    if (!side.isNull())
+        m_sideSprite = side.scaled(SpriteWidth, SpriteHeight,
+                                   Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
 void Player::setMovement(qreal vx, qreal vy)
 {
+    const int oldFacing = m_facing;
+    const bool oldHorizontalPose = m_horizontalPose;
     m_vx = vx;
     m_vy = vy;
     if (vx > 0)
         m_facing = 1;
     else if (vx < 0)
         m_facing = -1;
+    m_horizontalPose = vx != 0.0;
+    if (oldFacing != m_facing || oldHorizontalPose != m_horizontalPose)
+        update();
 }
 
 void Player::tick(qreal deltaSeconds, const QList<QRectF> &solids)
@@ -32,6 +47,8 @@ void Player::tick(qreal deltaSeconds, const QList<QRectF> &solids)
             m_walkPhase = 0.0;
         update();
     } else {
+        if (m_walkPhase != 0.0)
+            update();
         m_walkPhase = 0.0;
     }
 
@@ -62,18 +79,21 @@ qreal Player::speed() const
 
 void Player::setSprite(const QPixmap &pixmap)
 {
-    prepareGeometryChange();
-    m_sprite = pixmap;
+    m_sprite = pixmap.isNull() ? QPixmap()
+                               : pixmap.scaled(SpriteWidth, SpriteHeight,
+                                               Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    update();
 }
 
 QRectF Player::collisionRect() const
 {
-    return mapRectToScene(QRectF(3, 8, 24, 26));
+    // 只用脚边区域碰撞；角色立绘放大后仍能穿过原本的地图通道。
+    return mapRectToScene(QRectF(16, 34, 24, 26));
 }
 
 QRectF Player::boundingRect() const
 {
-    return QRectF(0, 0, 30, 34);
+    return QRectF(0, 0, SpriteWidth, SpriteHeight);
 }
 
 bool Player::collides(const QList<QRectF> &solids) const
@@ -99,7 +119,9 @@ void Player::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     painter->setBrush(QColor(0, 0, 0, 72));
     painter->drawEllipse(QRectF(r.left() + 4, r.bottom() - 7, r.width() - 8, 7));
 
-    const QPixmap pm = m_sprite.isNull() ? TileArt::get(TileArt::player()) : m_sprite;
+    const QPixmap pm = (m_horizontalPose && !m_sideSprite.isNull())
+                           ? m_sideSprite
+                           : (m_sprite.isNull() ? TileArt::get(TileArt::player()) : m_sprite);
     if (!pm.isNull()) {
         const qreal bob = m_walkPhase > 0.0 ? -qAbs(qSin(m_walkPhase)) : 0.0;
         const QRectF target((r.width() - pm.width()) / 2.0,

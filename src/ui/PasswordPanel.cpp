@@ -1,4 +1,5 @@
 #include "ui/PasswordPanel.h"
+#include "core/AudioManager.h"
 
 #include <QLineEdit>
 #include <QPushButton>
@@ -82,6 +83,7 @@ void PasswordPanel::onSubmit()
     if (m_edit->text().trimmed() == kAdminPassword) {
         emit repaired();
     } else {
+        AudioManager::instance()->playEffect(QStringLiteral("error"));
         m_hint->setText(QStringLiteral("密码错误，请重试"));
         m_edit->clear();
         m_edit->setFocus();

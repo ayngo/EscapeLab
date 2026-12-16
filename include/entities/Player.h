@@ -47,7 +47,9 @@ private:
     qreal m_vx = 0.0;
     qreal m_vy = 0.0;
     int m_facing = 1;
+    bool m_horizontalPose = false;
     QPixmap m_sprite;
+    QPixmap m_sideSprite;
     qreal m_walkPhase = 0.0;
 };
 

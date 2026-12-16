@@ -1,6 +1,7 @@
 #include "core/GameState.h"
 
 #include <algorithm>
+#include <QSettings>
 
 const QString GameState::NAIWA = QStringLiteral("naiwa");
 const QString GameState::DOUBAO = QStringLiteral("doubao");
@@ -18,6 +19,10 @@ GameState::GameState(QObject *parent)
     m_affinity[NAIWA] = 30;
     m_affinity[DOUBAO] = 30;
     m_affinity[PIG] = 30;
+
+    QSettings settings(QStringLiteral("EscapeLabTeam"), QStringLiteral("EscapeLab"));
+    for (const QString &id : settings.value(QStringLiteral("achievements/unlocked")).toStringList())
+        m_achievements.insert(id);
 }
 
 int GameState::affinity(const QString &npcId) const
@@ -117,6 +122,34 @@ bool GameState::systemRepaired() const
 void GameState::setSystemRepaired(bool repaired)
 {
     m_systemRepaired = repaired;
+}
+
+bool GameState::hasAchievement(const QString &id) const
+{
+    return m_achievements.contains(id);
+}
+
+void GameState::unlockAchievement(const QString &id)
+{
+    if (m_achievements.contains(id))
+        return;
+
+    m_achievements.insert(id);
+    QSettings settings(QStringLiteral("EscapeLabTeam"), QStringLiteral("EscapeLab"));
+    QStringList unlocked;
+    for (const QString &achievement : m_achievements)
+        unlocked.append(achievement);
+    settings.setValue(QStringLiteral("achievements/unlocked"), unlocked);
+    emit achievementChanged();
+}
+
+void GameState::clearAchievements()
+{
+    m_achievements.clear();
+    QSettings settings(QStringLiteral("EscapeLabTeam"), QStringLiteral("EscapeLab"));
+    settings.remove(QStringLiteral("achievements/unlocked"));
+    settings.sync();
+    emit achievementChanged();
 }
 
 void GameState::reset()

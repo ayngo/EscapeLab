@@ -19,7 +19,7 @@ EndingJudge::Result EndingJudge::judgeDetailed()
         return result;
     }
 
-    // 优先级 2：单人好感达到专属线 -> SPECIAL（成员 C：收集达标 NPC 名单）
+    // 先检查真结局：集齐六条线索时三人均可能已达 80，不能被特殊结局抢先截走。
     const int doubao = state->affinity(GameState::DOUBAO);
     const int naiwa = state->affinity(GameState::NAIWA);
     const int pig = state->affinity(GameState::PIG);
@@ -31,12 +31,7 @@ EndingJudge::Result EndingJudge::judgeDetailed()
     if (pig >= SPECIAL_AFFINITY)
         result.specialNpcs.append(GameState::PIG);
 
-    if (!result.specialNpcs.isEmpty()) {
-        result.type = SPECIAL;
-        return result;
-    }
-
-    // 优先级 3：三人好感都达标 + 集齐全部隐藏线索 -> TRUE
+    // 三人好感都达标 + 集齐全部隐藏线索 -> TRUE
     const bool allAffinity =
         doubao >= TRUE_AFFINITY
         && naiwa >= TRUE_AFFINITY
@@ -44,6 +39,11 @@ EndingJudge::Result EndingJudge::judgeDetailed()
 
     if (allAffinity && state->hasAllClues()) {
         result.type = TRUE;
+        return result;
+    }
+
+    if (!result.specialNpcs.isEmpty()) {
+        result.type = SPECIAL;
         return result;
     }
 
@@ -114,4 +114,15 @@ QString EndingJudge::description(EndingType type, const QStringList &specialNpcs
     }
 
     return QStringLiteral("");
+}
+
+QString EndingJudge::achievementId(EndingType type)
+{
+    switch (type) {
+    case TRUE: return QStringLiteral("true");
+    case SPECIAL: return QStringLiteral("special");
+    case GOOD: return QStringLiteral("good");
+    case BAD: return QStringLiteral("bad");
+    }
+    return QString();
 }

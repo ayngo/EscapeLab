@@ -1,12 +1,28 @@
 #include "scenes/StartScene.h"
 
 #include <QApplication>
-#include <QFontMetricsF>
+#include <QDialog>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QLinearGradient>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
+
+namespace {
+struct MenuPosition {
+    int top;
+    int buttonX;
+    int buttonWidth;
+};
+
+MenuPosition menuPosition(const QSize &size)
+{
+    const int buttonWidth = qMin(300, size.width() - 80);
+    return {qMax(64, (size.height() - 500) / 2),
+            (size.width() - buttonWidth) / 2, buttonWidth};
+}
+}
 
 StartScene::StartScene(QWidget *parent)
     : QWidget(parent),
@@ -16,23 +32,23 @@ StartScene::StartScene(QWidget *parent)
 {
     setMinimumSize(960, 640);
 
-    const QString btnQss =
-        "QPushButton{background:rgba(20,26,40,0.82);color:#e8eefc;"
-        "border:1px solid #7f93b8;border-radius:8px;font-size:18px;padding:10px 60px;}"
-        "QPushButton:hover{background:rgba(70,110,200,0.9);}";
-    for (QPushButton *b : {m_startBtn, m_helpBtn, m_exitBtn})
-        b->setStyleSheet(btnQss);
+    m_startBtn->setStyleSheet(
+        "QPushButton { background: #E2BC7C; color: #172238;"
+        " border: 1px solid #F2D49D; border-radius: 9px;"
+        " font-size: 18px; font-weight: bold; }"
+        "QPushButton:hover { background: #F5D69C; }"
+        "QPushButton:pressed { background: #C99C5B; }"
+    );
+    const QString secondaryStyle =
+        "QPushButton { background: rgba(17, 28, 46, 220); color: #E4ECF8;"
+        " border: 1px solid #7B91AF; border-radius: 9px;"
+        " font-size: 16px; }"
+        "QPushButton:hover { background: #344967; border-color: #D9B77C; }";
+    m_helpBtn->setStyleSheet(secondaryStyle);
+    m_exitBtn->setStyleSheet(secondaryStyle);
+    positionMenu();
 
-    auto *layout = new QVBoxLayout(this);
-    layout->addStretch(5);
-    layout->addWidget(m_startBtn, 0, Qt::AlignCenter);
-    layout->addSpacing(14);
-    layout->addWidget(m_helpBtn, 0, Qt::AlignCenter);
-    layout->addSpacing(14);
-    layout->addWidget(m_exitBtn, 0, Qt::AlignCenter);
-    layout->addStretch(1);
-
-    connect(m_startBtn, &QPushButton::clicked, this, &StartScene::startGame);
+    connect(m_startBtn, &QPushButton::clicked, this, &StartScene::showIntro);
     connect(m_helpBtn, &QPushButton::clicked, this, &StartScene::showHelp);
     connect(m_exitBtn, &QPushButton::clicked, qApp, &QApplication::quit);
 
@@ -46,90 +62,199 @@ void StartScene::paintEvent(QPaintEvent *event)
     Q_UNUSED(event)
     QPainter p(this);
 
-    QPixmap bg(":/assets/backgrounds/start_night.jpg");
+    QPixmap bg(":/assets/backgrounds/start_user.jpg");
     if (bg.isNull())
         bg = QPixmap(":/assets/backgrounds/lab_hall_b.jpg");
 
     if (!bg.isNull()) {
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.drawPixmap(rect(), bg.scaled(size(), Qt::KeepAspectRatioByExpanding,
-                                       Qt::SmoothTransformation));
+        const QPixmap cover = bg.scaled(size(), Qt::KeepAspectRatioByExpanding,
+                                        Qt::SmoothTransformation);
+        p.drawPixmap((width() - cover.width()) / 2,
+                     (height() - cover.height()) / 2, cover);
     }
 
-    // 顶部压暗，保证标题读得清
-    QLinearGradient topShade(0, 0, 0, height() * 0.75);
-    topShade.setColorAt(0.0, QColor(8, 12, 24, 205));
-    topShade.setColorAt(0.55, QColor(8, 12, 24, 120));
-    topShade.setColorAt(1.0, QColor(8, 12, 24, 0));
-    p.fillRect(rect(), topShade);
+    // 居中排版时给照片铺一层轻微暗角，保证文字对比度。
+    QLinearGradient shade(0, 0, 0, height());
+    shade.setColorAt(0.0, QColor(8, 16, 29, 198));
+    shade.setColorAt(0.55, QColor(8, 16, 29, 118));
+    shade.setColorAt(1.0, QColor(8, 16, 29, 74));
+    p.fillRect(rect(), shade);
 
-    const int titleTop = height() / 2 - 190;
+    const MenuPosition pos = menuPosition(size());
+    const int textWidth = qMin(720, width() - 80);
+    const int textX = (width() - textWidth) / 2;
+    p.setPen(QPen(QColor(226, 187, 117), 3));
+    p.drawLine(width() / 2 - 25, pos.top - 16,
+               width() / 2 + 25, pos.top - 16);
 
     QFont titleFont = p.font();
-    titleFont.setPointSize(46);
+    titleFont.setPointSize(40);
     titleFont.setBold(true);
-    titleFont.setLetterSpacing(QFont::AbsoluteSpacing, 4);
+    titleFont.setLetterSpacing(QFont::AbsoluteSpacing, 2);
 
-    // 标题投影，像素风文字更立体
     p.setFont(titleFont);
-    p.setPen(QColor(4, 8, 16, 190));
-    p.drawText(QRect(4, titleTop + 4, width(), 80), Qt::AlignCenter,
+    p.setPen(QColor(4, 8, 16, 185));
+    p.drawText(QRect(textX + 2, pos.top + 3, textWidth, 68), Qt::AlignCenter,
+               QStringLiteral("逃离实验楼"));
+    p.setPen(QColor(244, 248, 255));
+    p.drawText(QRect(textX, pos.top, textWidth, 68), Qt::AlignCenter,
                QStringLiteral("逃离实验楼"));
 
-    p.setPen(QColor(240, 246, 255));
-    p.drawText(QRect(0, titleTop, width(), 80), Qt::AlignCenter,
-               QStringLiteral("逃离实验楼"));
-
-    QFont subFont = p.font();
-    subFont.setPointSize(13);
-    subFont.setBold(false);
-    subFont.setLetterSpacing(QFont::AbsoluteSpacing, 1);
-    p.setFont(subFont);
-    p.setPen(QColor(168, 196, 232));
-    p.drawText(QRect(0, titleTop + 82, width(), 30), Qt::AlignCenter,
-               QStringLiteral("ESCAPE THE LAB · 高级语言编程实训小组作品"));
-
-    // 一句剧情引导，让玩家一上来就知道自己在做什么
     QFont introFont = p.font();
-    introFont.setPointSize(12);
+    introFont.setPointSize(14);
+    introFont.setBold(false);
+    introFont.setLetterSpacing(QFont::AbsoluteSpacing, 0);
     p.setFont(introFont);
-    p.setPen(QColor(214, 226, 244, 225));
-    p.drawText(QRect(0, titleTop + 116, width(), 28), Qt::AlignCenter,
-               QStringLiteral("深夜，你被困在综合实验楼里——找到出路，或者找到真相。"));
+    p.setPen(QColor(216, 225, 238));
+    p.drawText(QRect(textX, pos.top + 101, textWidth, 62),
+               Qt::AlignCenter,
+               QStringLiteral("深夜，你被困在综合实验楼。\n找到出路，或者找到真相。"));
 
-    // 底部操作提示条
-    const QString hint = QStringLiteral(
-        "WASD / 方向键  移动      E  互动      Enter  开始游戏");
+    p.setPen(QPen(QColor(216, 225, 238, 95), 1));
+    p.drawLine(width() / 2 - 150, pos.top + 442,
+               width() / 2 + 150, pos.top + 442);
     QFont hintFont = p.font();
     hintFont.setPointSize(10);
     p.setFont(hintFont);
-
-    const QFontMetricsF fm(hintFont);
-    const qreal hintW = fm.horizontalAdvance(hint) + 44;
-    const QRectF bar((width() - hintW) / 2.0, height() - 62, hintW, 30);
-
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(10, 16, 28, 175));
-    p.drawRoundedRect(bar, 15, 15);
-    p.setPen(QColor(196, 212, 236));
-    p.drawText(bar, Qt::AlignCenter, hint);
+    p.setPen(QColor(195, 210, 228));
+    p.drawText(QRect(textX, pos.top + 454, textWidth, 28),
+               Qt::AlignCenter,
+               QStringLiteral("WASD / 方向键  移动    E  互动    Tab  背包"));
 }
 
 void StartScene::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
+    positionMenu();
     update();
 }
 
-void StartScene::showHelp() const
+void StartScene::positionMenu()
 {
-    QMessageBox box;
-    box.setWindowTitle(QStringLiteral("操作说明"));
-    box.setText(QStringLiteral(
-        "移动：W A S D 或 方向键\n"
-        "交互：靠近 NPC 后按 E 键\n"
-        "目标：探索房间、收集道具、破解谜题，修复系统并逃离实验楼。\n"
-        "绿色门洞可通往其他房间。"));
-    box.setIcon(QMessageBox::Information);
-    box.exec();
+    const MenuPosition pos = menuPosition(size());
+    m_startBtn->setGeometry(pos.buttonX, pos.top + 218, pos.buttonWidth, 52);
+    m_helpBtn->setGeometry(pos.buttonX, pos.top + 282, pos.buttonWidth, 48);
+    m_exitBtn->setGeometry(pos.buttonX, pos.top + 342, pos.buttonWidth, 48);
+}
+
+void StartScene::showIntro()
+{
+    QDialog intro(this);
+    intro.setObjectName(QStringLiteral("introDialog"));
+    intro.setWindowTitle(QStringLiteral("序章 · 实验楼封锁"));
+    intro.setModal(true);
+    intro.setMinimumWidth(580);
+    intro.setStyleSheet(
+        "QDialog#introDialog { background: #101b30; border: 2px solid #d2ad72; }"
+        "QLabel#introTitle { color: #f5d58a; font-size: 25px; font-weight: bold; }"
+        "QLabel#introStory { color: #e3eaf5; font-size: 16px; line-height: 1.5; }"
+        "QLabel#introHint { color: #dce9fa; font-size: 13px;"
+        " background: #263b52; border-left: 3px solid #d2ad72;"
+        " border-radius: 5px; padding: 12px 16px; }"
+        "QPushButton { background: #d2ad72; color: #182236; border: none;"
+        " border-radius: 8px; padding: 10px 28px; font-size: 16px; font-weight: bold; }"
+        "QPushButton:hover { background: #f5d58a; }"
+        );
+
+    auto *layout = new QVBoxLayout(&intro);
+    layout->setContentsMargins(32, 28, 32, 28);
+    layout->setSpacing(18);
+
+    auto *title = new QLabel(QStringLiteral("序章 · 实验楼封锁"), &intro);
+    title->setObjectName(QStringLiteral("introTitle"));
+    layout->addWidget(title);
+
+    auto *story = new QLabel(
+        QStringLiteral("深夜，综合实验楼的自动验收程序突然失控。\n"
+                       "门禁锁死，屏幕上只剩下一句：『项目未完成』。\n\n"
+                       "你被困在实训教室。奶蛙、猪和豆包似乎各自掌握着一部分真相。\n"
+                       "先找到门禁卡离开教室，再和伙伴一起寻找系统故障的线索。\n"
+                       "你的选择将改变彼此的信任，也会影响最后的结局。"),
+        &intro);
+    story->setObjectName(QStringLiteral("introStory"));
+    story->setWordWrap(true);
+    layout->addWidget(story);
+
+    auto *hint = new QLabel(
+        QStringLiteral("WASD / 方向键移动 · E 互动 · Tab 查看背包 · 靠近道具自动拾取"),
+        &intro);
+    hint->setObjectName(QStringLiteral("introHint"));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    auto *begin = new QPushButton(QStringLiteral("进入实训教室"), &intro);
+    begin->setDefault(true);
+    layout->addWidget(begin, 0, Qt::AlignRight);
+    connect(begin, &QPushButton::clicked, &intro, &QDialog::accept);
+
+    if (intro.exec() == QDialog::Accepted)
+        emit startGame();
+}
+
+void StartScene::showHelp()
+{
+    QDialog help(this);
+    help.setObjectName(QStringLiteral("helpDialog"));
+    help.setWindowTitle(QStringLiteral("操作说明"));
+    help.setModal(true);
+    help.setFixedWidth(540);
+    help.setStyleSheet(
+        "QDialog#helpDialog { background: #101b30; border: 2px solid #d2ad72; }"
+        "QLabel#helpTitle { color: #f5d58a; font-size: 25px; font-weight: bold; }"
+        "QLabel#helpSub { color: #a9bfdc; font-size: 13px; }"
+        "QLabel#helpKey { color: #f5d58a; background: #293e56;"
+        " border: 1px solid #8098b2; border-radius: 6px;"
+        " padding: 7px 10px; font-size: 14px; font-weight: bold; }"
+        "QLabel#helpAction { color: #e3eaf5; font-size: 15px; }"
+        "QLabel#helpGoal { color: #dce9fa; background: #263b52;"
+        " border-left: 3px solid #d2ad72; border-radius: 5px;"
+        " padding: 14px; font-size: 14px; }"
+        "QPushButton { background: #d2ad72; color: #182236; border: none;"
+        " border-radius: 8px; padding: 10px 28px; font-size: 16px;"
+        " font-weight: bold; }"
+        "QPushButton:hover { background: #f5d58a; }"
+    );
+
+    auto *layout = new QVBoxLayout(&help);
+    layout->setContentsMargins(32, 28, 32, 28);
+    layout->setSpacing(13);
+    auto *title = new QLabel(QStringLiteral("操作说明"), &help);
+    title->setObjectName(QStringLiteral("helpTitle"));
+    layout->addWidget(title);
+    auto *sub = new QLabel(QStringLiteral("探索实验楼 · 收集线索 · 找到出口"), &help);
+    sub->setObjectName(QStringLiteral("helpSub"));
+    layout->addWidget(sub);
+    layout->addSpacing(8);
+
+    auto addControl = [&](const QString &key, const QString &action) {
+        auto *row = new QHBoxLayout;
+        row->setSpacing(14);
+        auto *keyLabel = new QLabel(key, &help);
+        keyLabel->setObjectName(QStringLiteral("helpKey"));
+        keyLabel->setAlignment(Qt::AlignCenter);
+        keyLabel->setMinimumWidth(116);
+        auto *actionLabel = new QLabel(action, &help);
+        actionLabel->setObjectName(QStringLiteral("helpAction"));
+        row->addWidget(keyLabel);
+        row->addWidget(actionLabel, 1);
+        layout->addLayout(row);
+    };
+    addControl(QStringLiteral("WASD / ↑↓←→"), QStringLiteral("移动人物"));
+    addControl(QStringLiteral("E"), QStringLiteral("靠近 NPC 或物体后互动"));
+    addControl(QStringLiteral("Tab"), QStringLiteral("查看背包与道具"));
+
+    layout->addSpacing(8);
+    auto *goal = new QLabel(
+        QStringLiteral("探索房间并破解谜题。靠近道具可自动拾取；绿色门洞可以通往其他房间。"),
+        &help);
+    goal->setObjectName(QStringLiteral("helpGoal"));
+    goal->setWordWrap(true);
+    layout->addWidget(goal);
+
+    auto *close = new QPushButton(QStringLiteral("明白了"), &help);
+    close->setDefault(true);
+    layout->addWidget(close, 0, Qt::AlignRight);
+    connect(close, &QPushButton::clicked, &help, &QDialog::accept);
+    help.exec();
 }

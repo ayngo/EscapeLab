@@ -2,8 +2,10 @@
 #define INVENTORYPANEL_H
 
 #include <QWidget>
+#include <QList>
 
 class QLabel;
+class QProgressBar;
 
 /**
  * @brief 背包（成员 C）。
@@ -23,12 +25,20 @@ public:
 
     /** 手动刷新一次背包内容（初始化时调用）。 */
     void refresh();
+    void refreshAchievements();
+    void refreshAffinity();
 
     /** 切换物品列表的显示/隐藏（按 Tab 时调用）。 */
     void toggleList();
+    void toggleAchievements();
+    void toggleAffinity();
 
     /** 把道具 id 翻译成中文名称，未知 id 原样显示。 */
     static QString itemName(const QString &itemId);
+
+signals:
+    /** 左上角重启按钮：清空成就并开始新的一局。 */
+    void resetProgressRequested();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -36,10 +46,20 @@ protected:
 private:
     QLabel *m_icon;      // 左上角小背包图标（可点击）
     QLabel *m_badge;     // 物品数量角标
+    QLabel *m_achievementIcon;
+    QLabel *m_affinityIcon;
+    QLabel *m_restartIcon;
     QWidget *m_popup;    // 弹出的物品列表
+    QWidget *m_achievementPopup;
+    QWidget *m_achievementList;
+    QWidget *m_affinityPopup;
+    QList<QProgressBar *> m_affinityBars;
+    QList<QLabel *> m_affinityValues;
     QWidget *m_listBox;  // 列表项容器（每行一个可悬停条目）
     QLabel *m_tip;       // 悬停时显示用途/用法的提示气泡
     bool m_open = false;
+    bool m_achievementsOpen = false;
+    bool m_affinityOpen = false;
 
     void updatePopupGeometry();
 

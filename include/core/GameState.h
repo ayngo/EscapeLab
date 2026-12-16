@@ -52,6 +52,11 @@ public:
     bool systemRepaired() const;
     void setSystemRepaired(bool repaired);
 
+    /** 四种结局成就，存入本机设置；重新开始不会清除。 */
+    bool hasAchievement(const QString &id) const;
+    void unlockAchievement(const QString &id);
+    void clearAchievements();
+
     /** 恢复到初始状态，供重新开始游戏使用。 */
     void reset();
 
@@ -59,6 +64,7 @@ signals:
     void affinityChanged(const QString &npcId, int value);
     void itemChanged();
     void clueChanged(int count);
+    void achievementChanged();
 
 private:
     explicit GameState(QObject *parent = nullptr);
@@ -67,6 +73,7 @@ private:
     QSet<QString> m_flags;
     QStringList m_inventory;
     QSet<QString> m_clues;
+    QSet<QString> m_achievements;
     int m_totalClues = 0;
     bool m_systemRepaired = false;
 };

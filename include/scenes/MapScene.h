@@ -5,6 +5,7 @@
 #include <QGraphicsView>
 #include <QHash>
 #include <QSet>
+#include <QPixmap>
 
 #include "core/MapData.h"
 
@@ -133,6 +134,7 @@ private:
     static QString npcIdFromChar(QChar ch);
 
     MapConfig m_config;
+    QPixmap m_background;
 
     QGraphicsScene *m_scene;
     Player *m_player;
