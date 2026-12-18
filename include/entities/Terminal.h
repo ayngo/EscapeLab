@@ -18,6 +18,9 @@ public:
 
     QRectF logicalRect() const;
 
+    /** 玩家靠近且终端可用时，在头顶画一个小「E」气泡提示可交互。 */
+    void setHintVisible(bool visible);
+
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
                QWidget *widget) override;
 
@@ -25,6 +28,7 @@ private:
     int m_gridCol;
     int m_gridRow;
     int m_tileSize;
+    bool m_hintVisible = false;
 };
 
 #endif // TERMINAL_H

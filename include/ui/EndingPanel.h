@@ -39,6 +39,8 @@ private:
     QWidget *m_card = nullptr;
     QLabel *m_title = nullptr;
     QLabel *m_desc = nullptr;
+    /** 结局缺口提示（成员 C）：告诉玩家这一次还差什么。 */
+    QLabel *m_extra = nullptr;
     QPushButton *m_restart = nullptr;
 };
 

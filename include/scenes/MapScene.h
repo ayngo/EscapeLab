@@ -4,6 +4,7 @@
 
 #include <QGraphicsView>
 #include <QHash>
+#include <QPointF>
 #include <QSet>
 #include <QPixmap>
 
@@ -19,6 +20,7 @@ class ToastTip;
 class Terminal;
 class PasswordPanel;
 class EndingPanel;
+class GuideOverlay;
 class QGraphicsScene;
 class QTimer;
 class QResizeEvent;
@@ -64,6 +66,14 @@ public:
      */
     void resetForRestart();
 
+    /**
+     * @brief 弹出开局引导（成员 C）。
+     *
+     * 只在本次运行的第一次开局时出现，从结局重新开始不会再打断玩家；
+     * 具体是否真的弹出由 GuideOverlay 内部的一次性标志决定。
+     */
+    void showOpeningGuide();
+
 signals:
     void portalRequested(
         const QString &targetScene,
@@ -107,9 +117,12 @@ private:
     void computeEdgeMasks();
 
     QList<QRectF> solidRects() const;
-    void updateNpcProximity();
+    void updateProximityHints();
     void tryInteract();
     void autoPickup();
+
+    /** 根据 GameState 重算顶部「当前目标」，文本变化时闪一下高亮。 */
+    void refreshObjective();
 
     /**
      * @brief 检查某扇门能否通行（成员 C 的门禁判定）。
@@ -130,6 +143,11 @@ private:
 
     /** 出口场景踩终点 S：判定结局并弹出结局面板（成员 C，第四阶段）。 */
     void tryExitEnding();
+
+    /**
+     * @brief 按 H 或长时间没进展时，弹一条"下一步该做什么"的提示（成员 C）。
+     */
+    void tryHint();
 
     static QString npcIdFromChar(QChar ch);
 
@@ -191,6 +209,27 @@ private:
     // 结局面板（成员 C，第四阶段）
     EndingPanel *m_endingPanel = nullptr;
     bool m_endingShown = false;
+
+    // 开局引导（成员 C，UI 优化）：全屏三页卡片，只在首次开局出现
+    GuideOverlay *m_guide = nullptr;
+
+    // 卡关检测（成员 C，UI 优化）：玩家位置长时间不变就主动给提示
+    QPointF m_lastIdlePos;
+    qreal m_idleSeconds = 0.0;
+    int m_hintShown = 0;
+
+    // —— 界面提示层（UI 优化）——
+    // 顶部常驻目标文案：进度一变就换一句，玩家不用按 H 也知道下一步
+    QString m_objectiveText;
+    // 目标文案刚变化时的高亮进度：1 -> 0 渐隐，让更新被注意到又不刺眼
+    qreal m_objectiveGlow = 0.0;
+
+    // 每张地图本次运行只弹一次进场景介绍（教室交给开局引导）
+    QSet<QString> m_introShown;
+
+    // 靠近猪/终端时的情境提示只弹一次，离开范围后复位
+    bool m_pigHintShown = false;
+    bool m_terminalHintShown = false;
 };
 
 #endif

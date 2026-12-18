@@ -7,6 +7,7 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace {
@@ -52,9 +53,33 @@ StartScene::StartScene(QWidget *parent)
     connect(m_helpBtn, &QPushButton::clicked, this, &StartScene::showHelp);
     connect(m_exitBtn, &QPushButton::clicked, qApp, &QApplication::quit);
 
+    // 按钮上也留一句轻提示，鼠标停上去就能确认
+    m_startBtn->setToolTip(QStringLiteral("回车也可以开始（首次开局会先看一段引导）"));
+    m_helpBtn->setToolTip(QStringLiteral("完整按键、玩法与结局提示"));
+    m_exitBtn->setToolTip(QStringLiteral("退出游戏"));
+
     // 回车/空格直接开始，避免玩家在开始界面卡住
     m_startBtn->setDefault(true);
     m_startBtn->setFocus();
+
+    // —— 底部轮播小贴士：先教最容易被忽略的几件事 ——
+    m_tips = {
+        QStringLiteral("地上的道具走近就会自动捡起，不用按任何键。"),
+        QStringLiteral("和 NPC 聊天时，不同回答会改变好感度，也会影响结局。"),
+        QStringLiteral("捡到看不懂的纸条时按 R 再读一遍，线索往往藏在细节里。"),
+        QStringLiteral("卡住了？按 H 随时向系统要一句提示，站着不动也会自动提醒。"),
+        QStringLiteral("左下角会一直显示当前目标；按 Tab 打开背包，悬停道具看用途。")
+    };
+
+    m_tipTimer = new QTimer(this);
+    m_tipTimer->setInterval(5200);
+    connect(m_tipTimer, &QTimer::timeout, this, [this]() {
+        if (m_tips.isEmpty())
+            return;
+        m_tipIndex = (m_tipIndex + 1) % m_tips.size();
+        update();
+    });
+    m_tipTimer->start();
 }
 
 void StartScene::paintEvent(QPaintEvent *event)
@@ -111,6 +136,14 @@ void StartScene::paintEvent(QPaintEvent *event)
                Qt::AlignCenter,
                QStringLiteral("深夜，你被困在综合实验楼。\n找到出路，或者找到真相。"));
 
+    if (!m_tips.isEmpty()) {
+        QFont tipFont = p.font();
+        tipFont.setPointSize(10);
+        p.setFont(tipFont);
+        p.setPen(QColor(196, 212, 236));
+        p.drawText(QRect(textX, pos.top + 405, textWidth, 28),
+                   Qt::AlignCenter, m_tips.at(m_tipIndex));
+    }
     p.setPen(QPen(QColor(216, 225, 238, 95), 1));
     p.drawLine(width() / 2 - 150, pos.top + 442,
                width() / 2 + 150, pos.top + 442);
@@ -120,7 +153,7 @@ void StartScene::paintEvent(QPaintEvent *event)
     p.setPen(QColor(195, 210, 228));
     p.drawText(QRect(textX, pos.top + 454, textWidth, 28),
                Qt::AlignCenter,
-               QStringLiteral("WASD / 方向键  移动    E  互动    Tab  背包"));
+               QStringLiteral("WASD / 方向键 移动 · E 互动 · Tab 背包 · H 提示"));
 }
 
 void StartScene::resizeEvent(QResizeEvent *event)
@@ -140,56 +173,7 @@ void StartScene::positionMenu()
 
 void StartScene::showIntro()
 {
-    QDialog intro(this);
-    intro.setObjectName(QStringLiteral("introDialog"));
-    intro.setWindowTitle(QStringLiteral("序章 · 实验楼封锁"));
-    intro.setModal(true);
-    intro.setMinimumWidth(580);
-    intro.setStyleSheet(
-        "QDialog#introDialog { background: #101b30; border: 2px solid #d2ad72; }"
-        "QLabel#introTitle { color: #f5d58a; font-size: 25px; font-weight: bold; }"
-        "QLabel#introStory { color: #e3eaf5; font-size: 16px; line-height: 1.5; }"
-        "QLabel#introHint { color: #dce9fa; font-size: 13px;"
-        " background: #263b52; border-left: 3px solid #d2ad72;"
-        " border-radius: 5px; padding: 12px 16px; }"
-        "QPushButton { background: #d2ad72; color: #182236; border: none;"
-        " border-radius: 8px; padding: 10px 28px; font-size: 16px; font-weight: bold; }"
-        "QPushButton:hover { background: #f5d58a; }"
-        );
-
-    auto *layout = new QVBoxLayout(&intro);
-    layout->setContentsMargins(32, 28, 32, 28);
-    layout->setSpacing(18);
-
-    auto *title = new QLabel(QStringLiteral("序章 · 实验楼封锁"), &intro);
-    title->setObjectName(QStringLiteral("introTitle"));
-    layout->addWidget(title);
-
-    auto *story = new QLabel(
-        QStringLiteral("深夜，综合实验楼的自动验收程序突然失控。\n"
-                       "门禁锁死，屏幕上只剩下一句：『项目未完成』。\n\n"
-                       "你被困在实训教室。奶蛙、猪和豆包似乎各自掌握着一部分真相。\n"
-                       "先找到门禁卡离开教室，再和伙伴一起寻找系统故障的线索。\n"
-                       "你的选择将改变彼此的信任，也会影响最后的结局。"),
-        &intro);
-    story->setObjectName(QStringLiteral("introStory"));
-    story->setWordWrap(true);
-    layout->addWidget(story);
-
-    auto *hint = new QLabel(
-        QStringLiteral("WASD / 方向键移动 · E 互动 · Tab 查看背包 · 靠近道具自动拾取"),
-        &intro);
-    hint->setObjectName(QStringLiteral("introHint"));
-    hint->setWordWrap(true);
-    layout->addWidget(hint);
-
-    auto *begin = new QPushButton(QStringLiteral("进入实训教室"), &intro);
-    begin->setDefault(true);
-    layout->addWidget(begin, 0, Qt::AlignRight);
-    connect(begin, &QPushButton::clicked, &intro, &QDialog::accept);
-
-    if (intro.exec() == QDialog::Accepted)
-        emit startGame();
+    emit startGame();
 }
 
 void StartScene::showHelp()

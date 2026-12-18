@@ -1,6 +1,8 @@
 #include "ui/EndingPanel.h"
 #include "core/GameState.h"
 
+#include "core/HintAdvisor.h"
+
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -28,6 +30,9 @@ EndingPanel::EndingPanel(QWidget *parent)
         "}"
         "QLabel#endingDesc {"
         "  color: #D8DCE8; font-size: 16px;"
+        "}"
+        "QLabel#endingExtra {"
+        "  color: #91A9C8; font-size: 13px;"
         "}"
         "QPushButton {"
         "  background-color: #F5D58A; color: #2a2010; border: none;"
@@ -62,7 +67,19 @@ EndingPanel::EndingPanel(QWidget *parent)
     m_desc->setWordWrap(true);
     cardLayout->addWidget(m_desc);
 
+    // 成员 C：结局缺口提示，默认隐藏，命中 GOOD / BAD 时才显示
+    m_extra = new QLabel(QStringLiteral(""), m_card);
+    m_extra->setObjectName("endingExtra");
+    m_extra->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_extra->setWordWrap(true);
+    m_extra->hide();
+    cardLayout->addWidget(m_extra);
+
     m_restart = new QPushButton(QStringLiteral("重新开始"), m_card);
+    m_restart->setCursor(Qt::PointingHandCursor);
+    m_restart->setToolTip(
+        QStringLiteral("从头再玩一次：换一些回答，看看另外几种结局")
+        );
     cardLayout->addWidget(m_restart, 0, Qt::AlignCenter);
 
     connect(m_restart, &QPushButton::clicked,
@@ -75,6 +92,29 @@ void EndingPanel::showEnding(EndingJudge::EndingType type,
     GameState::instance()->unlockAchievement(EndingJudge::achievementId(type));
     m_title->setText(EndingJudge::title(type, specialNpcs));
     m_desc->setText(EndingJudge::description(type, specialNpcs));
+
+    // 成员 C：结局复盘提示。TRUE 给"再玩一次"的方向，
+    // 其它结局列出"还差什么"，玩家知道下次怎么玩。
+    const QStringList gaps = HintAdvisor::missingConditions();
+
+    if (type == EndingJudge::TRUE) {
+        m_extra->setText(QStringLiteral(
+            "这是最好的结局。\n"
+            "想看看别的走向？重新开始，试着偏向某一位伙伴，"
+            "会解锁只属于他们的 SPECIAL 结局。"));
+        m_extra->show();
+    } else if (!gaps.isEmpty()) {
+        QString text = QStringLiteral("本作共 4 种结局。\n下一次可以这样补全：");
+
+        for (const QString &gap : gaps)
+            text += QStringLiteral("\n· ") + gap;
+
+        m_extra->setText(text);
+        m_extra->show();
+    } else {
+        m_extra->clear();
+        m_extra->hide();
+    }
 
     // 铺满父容器（viewport）并把卡片居中，再弹出。
     // 注意：不能用自身 rect()，面板首次显示前未被布局管理，rect() 可能是 0×0。
